@@ -12,7 +12,17 @@ function hashDeviceKey(key) {
  */
 async function requireDeviceAuth(req, res, next) {
   try {
-    const rawKey = req.get('x-device-key') || req.body?.deviceKey;
+    const authHeader = req.get('authorization');
+    const bearerKey =
+      typeof authHeader === 'string' && /^Bearer\s+/i.test(authHeader)
+        ? authHeader.replace(/^Bearer\s+/i, '').trim()
+        : null;
+    const rawKey =
+      req.get('x-device-key') ||
+      req.get('x-api-key') ||
+      bearerKey ||
+      req.body?.deviceKey ||
+      req.body?.apiToken;
     if (typeof rawKey !== 'string' || rawKey.trim().length < 16 || rawKey.trim().length > 128) {
       return res.status(401).json({
         error: 'Missing or invalid X-Device-Key header',
