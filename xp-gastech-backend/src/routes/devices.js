@@ -176,27 +176,52 @@ router.post(
         : v.num(body.rssi, 'rssi', { min: -150, max: 0, integer: true });
 
     const faultAlerts = [];
+    const optNum = (val, name, min, max) => {
+      if (val === undefined || val === null || val === '') return null;
+      return v.num(val, name, { min, max });
+    };
+
     const parsed = rawList.map((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
         return parseReading(item);
       }
       const rawFault = item.faultAlert ?? item.fault_alert ?? item.fault;
+      let faultText = null;
       if (rawFault && rawFault !== 'false' && rawFault !== 0) {
-        faultAlerts.push(typeof rawFault === 'string' ? rawFault.slice(0, 300) : 'Hardware fault alert reported');
+        faultText = typeof rawFault === 'string' ? rawFault.slice(0, 300) : 'Hardware fault alert reported';
+        faultAlerts.push(faultText);
       }
       const rawLeak = item.leak_level ?? item.leakLevel ?? item.leak;
       const normalizedLeak = rawLeak === true ? 1 : (rawLeak === false ? 0 : rawLeak);
 
-      return parseReading({
+      const base = parseReading({
         ...item,
         percent: item.percent ?? item.gasPercentage ?? item.gas_percentage ?? item.gasPercent ?? item.gas,
         weight_kg: item.weight_kg ?? item.weightKg ?? item.weight,
-        battery: item.battery ?? item.batteryPercentage ?? item.battery_percentage ?? item.batteryPercent,
+        battery:
+          item.battery ??
+          item.batterySoc ??
+          item.battery_soc ??
+          item.batterySOC ??
+          item.soc ??
+          item.batteryPercentage ??
+          item.battery_percentage ??
+          item.batteryPercent,
         leak_level: normalizedLeak,
         recorded_at: item.recorded_at ?? item.recordedAt ?? new Date().toISOString(),
         client_reading_id: item.client_reading_id ?? item.clientReadingId ?? nodeCrypto.randomUUID(),
         source: 'device_direct',
       });
+
+      return {
+        ...base,
+        temperatureC: optNum(item.temperature ?? item.temperatureC ?? item.temperature_c ?? item.temp, 'temperature', -40, 150),
+        batteryTempC: optNum(item.batteryTemperature ?? item.battery_temperature ?? item.batteryTemp ?? item.battery_temp_c, 'batteryTemperature', -40, 150),
+        emptyCylinderKg: optNum(item.emptyCylinderWeight ?? item.empty_cylinder_weight ?? item.emptyCylinderKg, 'emptyCylinderWeight', 0, 200),
+        gasCapacityKg: optNum(item.gasCapacity ?? item.gas_capacity ?? item.gasCapacityKg, 'gasCapacity', 0.1, 500),
+        extraWeightKg: optNum(item.extraWeight ?? item.extra_weight ?? item.extraWeightKg, 'extraWeight', 0, 200),
+        faultAlert: faultText,
+      };
     });
 
     const client = await pool.connect();
@@ -229,8 +254,10 @@ router.post(
 
         const { rowCount } = await client.query(
           `insert into public.meter_readings
-             (meter_id, percent, weight_kg, battery, leak_level, recorded_at, source, client_reading_id)
-           values ($1, $2, $3, $4, $5, $6, 'device_direct', $7)
+             (meter_id, percent, weight_kg, battery, leak_level,
+              temperature_c, battery_temp_c, empty_cylinder_kg, gas_capacity_kg, extra_weight_kg, fault_alert,
+              recorded_at, source, client_reading_id)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'device_direct', $13)
            on conflict (meter_id, client_reading_id) do nothing`,
           [
             req.device.id,
@@ -238,6 +265,12 @@ router.post(
             r.weightKg,
             r.battery,
             r.leak,
+            r.temperatureC ?? null,
+            r.batteryTempC ?? null,
+            r.emptyCylinderKg ?? null,
+            r.gasCapacityKg ?? null,
+            r.extraWeightKg ?? null,
+            r.faultAlert ?? null,
             recordedAtIso,
             r.clientReadingId,
           ]
@@ -246,13 +279,22 @@ router.post(
         else duplicates += 1;
       }
 
+      const lastParsed = parsed[parsed.length - 1];
       await client.query(
         `update public.meters
             set last_reading_at = greatest(coalesce(last_reading_at, '-infinity'::timestamptz), $2::timestamptz),
                 last_rssi = coalesce($3, last_rssi),
+                tare_offset_kg = coalesce($4, tare_offset_kg),
+                cylinder_size_kg = coalesce($5, cylinder_size_kg),
                 updated_at = now()
           where id = $1`,
-        [req.device.id, maxRecordedAt, rssi]
+        [
+          req.device.id,
+          maxRecordedAt,
+          rssi,
+          lastParsed.emptyCylinderKg ?? null,
+          lastParsed.gasCapacityKg ?? null,
+        ]
       );
 
       if (hasLeak) {

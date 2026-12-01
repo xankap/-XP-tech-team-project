@@ -414,11 +414,16 @@ router.get('/meters', route(async (_req, res) => {
       u.email as owner_email, u.username as owner_username, u.phone as owner_phone,
       r.percent as last_percent, r.weight_kg as last_weight_kg,
       r.battery as last_battery, r.leak_level as last_leak_level,
+      r.temperature_c as last_temperature_c, r.battery_temp_c as last_battery_temp_c,
+      r.empty_cylinder_kg as last_empty_cylinder_kg, r.gas_capacity_kg as last_gas_capacity_kg,
+      r.extra_weight_kg as last_extra_weight_kg, r.fault_alert as last_fault_alert,
       r.recorded_at as last_reading_recorded_at
     from public.meters m
     join public.users u on u.id = m.owner_user_id
     left join lateral (
-      select percent, weight_kg, battery, leak_level, recorded_at
+      select percent, weight_kg, battery, leak_level,
+             temperature_c, battery_temp_c, empty_cylinder_kg, gas_capacity_kg, extra_weight_kg, fault_alert,
+             recorded_at
       from public.meter_readings mr
       where mr.meter_id = m.id
       order by mr.recorded_at desc
@@ -453,6 +458,12 @@ router.get('/meters', route(async (_req, res) => {
         weightKg: m.last_weight_kg === null ? null : Number(m.last_weight_kg),
         battery: m.last_battery === null ? null : Number(m.last_battery),
         leakLevel: m.last_leak_level,
+        temperatureC: m.last_temperature_c === null || m.last_temperature_c === undefined ? null : Number(m.last_temperature_c),
+        batteryTempC: m.last_battery_temp_c === null || m.last_battery_temp_c === undefined ? null : Number(m.last_battery_temp_c),
+        emptyCylinderKg: m.last_empty_cylinder_kg === null || m.last_empty_cylinder_kg === undefined ? null : Number(m.last_empty_cylinder_kg),
+        gasCapacityKg: m.last_gas_capacity_kg === null || m.last_gas_capacity_kg === undefined ? null : Number(m.last_gas_capacity_kg),
+        extraWeightKg: m.last_extra_weight_kg === null || m.last_extra_weight_kg === undefined ? null : Number(m.last_extra_weight_kg),
+        faultAlert: m.last_fault_alert || null,
         recordedAt: m.last_reading_recorded_at,
       } : null,
     })),

@@ -534,7 +534,12 @@ test('POST /devices/telemetry accepts gasPercentage, weight, batteryPercentage, 
     body: JSON.stringify({
       gasPercentage: 76,
       weight: 9.5,
-      batteryPercentage: 82,
+      batterySoc: 82,
+      temperature: 28.4,
+      batteryTemperature: 31.2,
+      emptyCylinderWeight: 14.5,
+      gasCapacity: 12.5,
+      extraWeight: 0.4,
       leakLevel: 0,
       faultAlert: 'HX711 load cell disconnected',
     }),
@@ -546,6 +551,7 @@ test('POST /devices/telemetry accepts gasPercentage, weight, batteryPercentage, 
   assert.equal(data.inserted, 1);
   assert.ok(data.anomalies.includes('fault_alert'));
   assert.ok(clientQueries.some((q) => q.sql.includes("'sensor_fault'")));
+  assert.ok(clientQueries.some((q) => q.sql.includes('temperature_c') && q.params.includes(28.4) && q.params.includes(31.2)));
 });
 
 test('GET /docs and GET /openapi.json serve developer documentation', async (t) => {

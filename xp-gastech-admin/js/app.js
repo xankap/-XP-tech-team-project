@@ -735,6 +735,17 @@ async function loadMeters() {
       const leakStatus = reading?.leakLevel === 0
         ? '<span style="color:#10b981;font-weight:700">● Safe</span>'
         : (reading?.leakLevel ? '<span style="color:#ef4444;font-weight:700">⚠ LEAK DETECTED</span>' : '<span class="text-muted">No telemetry</span>');
+      const faultBadge = reading?.faultAlert
+        ? `<br><span style="color:#ef4444;font-weight:700;font-size:11px;">⚠ ${escapeHtml(String(reading.faultAlert))}</span>`
+        : '';
+
+      const tempStr = reading && (reading.temperatureC != null || reading.batteryTempC != null)
+        ? `${reading.temperatureC != null ? `${reading.temperatureC}°C` : '--'} / ${reading.batteryTempC != null ? `${reading.batteryTempC}°C` : '--'}`
+        : '---';
+
+      const cylStr = reading && (reading.emptyCylinderKg != null || reading.gasCapacityKg != null || reading.extraWeightKg != null)
+        ? `${reading.emptyCylinderKg ?? '--'} / ${reading.gasCapacityKg ?? (m.cylinderSizeKg ?? '--')} / ${reading.extraWeightKg ?? 0} kg`
+        : (m.cylinderSizeKg ? `${m.cylinderSizeKg} kg cap` : '---');
 
       const keyBadge = m.hasDeviceKey
         ? '<span style="color:#10b981;font-weight:700;font-size:12px;">● Key Active</span>'
@@ -755,7 +766,9 @@ async function loadMeters() {
         </td>
         <td>${reading?.weightKg !== null && reading?.weightKg !== undefined ? `${reading.weightKg} kg` : '---'}</td>
         <td>${reading?.battery !== null && reading?.battery !== undefined ? `${reading.battery}%` : '---'}</td>
-        <td>${leakStatus}</td>
+        <td><small>${tempStr}</small></td>
+        <td><small>${cylStr}</small></td>
+        <td>${leakStatus}${faultBadge}</td>
         <td>${m.lastReadingAt ? formatDate(m.lastReadingAt) : 'Never'}</td>
         <td>
           <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;">

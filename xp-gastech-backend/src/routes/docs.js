@@ -157,18 +157,28 @@ router.get('/docs', (_req, res) => {
   -d '{
     "gasPercentage": 82,
     "weight": 10.25,
-    "batteryPercentage": 94,
+    "batterySoc": 94,
+    "temperature": 29.5,
+    "batteryTemperature": 32.1,
+    "emptyCylinderWeight": 14.5,
+    "gasCapacity": 12.5,
+    "extraWeight": 0,
     "leakLevel": 0,
     "faultAlert": false,
     "rssi": -61
   }'</pre>
       <p style="margin-top:12px;font-size:13px;color:var(--muted);">
-        <strong>Supported parameter aliases:</strong>
+        <strong>Supported telemetry parameters:</strong>
         <code>gasPercentage</code> (<code>percent</code>),
-        <code>weight</code> (<code>weightKg</code> / <code>weight_kg</code>),
-        <code>batteryPercentage</code> (<code>battery</code>),
-        <code>leakLevel</code> (<code>0</code>=ok, <code>1</code>=warning, <code>2</code>=critical),
-        and <code>faultAlert</code> (boolean or error string, auto-logs <code>sensor_fault</code>).
+        <code>weight</code> (<code>weightKg</code>),
+        <code>batterySoc</code> (<code>battery</code> / <code>batteryPercentage</code>),
+        <code>temperature</code> (°C),
+        <code>batteryTemperature</code> (°C),
+        <code>emptyCylinderWeight</code> (kg),
+        <code>gasCapacity</code> (kg),
+        <code>extraWeight</code> (kg),
+        <code>leakLevel</code> (<code>0|1|2</code>),
+        and <code>faultAlert</code> (boolean or string).
       </p>
     </section>
 
