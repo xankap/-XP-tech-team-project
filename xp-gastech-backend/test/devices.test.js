@@ -486,6 +486,86 @@ test('POST /retailers/me/pin creates pending station without self-approval', asy
   assert.ok(!queries.some((q) => q.sql.includes("'approved'")));
 });
 
+test('POST /devices/telemetry accepts gasPercentage, weight, batteryPercentage, and faultAlert', async (t) => {
+  const origQuery = pool.query.bind(pool);
+  const origConnect = pool.connect.bind(pool);
+  const clientQueries = [];
+
+  pool.query = async (sql) => {
+    if (sql.includes('where device_key_hash = $1')) {
+      return {
+        rows: [
+          {
+            id: TEST_METER_ID,
+            owner_user_id: TEST_USER_ID,
+            bt_address: '98:D3:31:AA:BB:CC',
+            label: 'Kitchen Meter',
+            cylinder_size_kg: '12.5',
+            tare_offset_kg: '0',
+            calibration_factor: '1',
+          },
+        ],
+      };
+    }
+    return { rows: [], rowCount: 1 };
+  };
+  pool.connect = async () => ({
+    query: async (sql, params) => {
+      clientQueries.push({ sql, params });
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => {},
+  });
+  t.after(() => {
+    pool.query = origQuery;
+    pool.connect = origConnect;
+  });
+
+  const server = app.listen(0);
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const res = await fetch(`${base}/devices/telemetry`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Device-Key': TEST_DEVICE_KEY,
+    },
+    body: JSON.stringify({
+      gasPercentage: 76,
+      weight: 9.5,
+      batteryPercentage: 82,
+      leakLevel: 0,
+      faultAlert: 'HX711 load cell disconnected',
+    }),
+  });
+
+  assert.equal(res.status, 201);
+  const data = await res.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.inserted, 1);
+  assert.ok(data.anomalies.includes('fault_alert'));
+  assert.ok(clientQueries.some((q) => q.sql.includes("'sensor_fault'")));
+});
+
+test('GET /docs and GET /openapi.json serve developer documentation', async (t) => {
+  const server = app.listen(0);
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const r1 = await fetch(`${base}/docs`);
+  assert.equal(r1.status, 200);
+  const html = await r1.text();
+  assert.match(html, /gasPercentage/);
+  assert.match(html, /faultAlert/);
+
+  const r2 = await fetch(`${base}/api/v1/openapi.json`);
+  assert.equal(r2.status, 200);
+  const spec = await r2.json();
+  assert.equal(spec.openapi, '3.0.3');
+  assert.ok(spec.paths['/devices/telemetry']);
+});
+
 test('GET /devices/me returns hardware profile and pendingCommandsCount', async (t) => {
   const origQuery = pool.query.bind(pool);
   pool.query = async (sql) => {

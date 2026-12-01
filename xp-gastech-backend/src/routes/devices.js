@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const nodeCrypto = require('crypto');
 const express = require('express');
 const { pool } = require('../db/pool');
 const { requireAuth } = require('../middleware/auth');
@@ -174,16 +175,26 @@ router.post(
         ? null
         : v.num(body.rssi, 'rssi', { min: -150, max: 0, integer: true });
 
+    const faultAlerts = [];
     const parsed = rawList.map((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
         return parseReading(item);
       }
+      const rawFault = item.faultAlert ?? item.fault_alert ?? item.fault;
+      if (rawFault && rawFault !== 'false' && rawFault !== 0) {
+        faultAlerts.push(typeof rawFault === 'string' ? rawFault.slice(0, 300) : 'Hardware fault alert reported');
+      }
+      const rawLeak = item.leak_level ?? item.leakLevel ?? item.leak;
+      const normalizedLeak = rawLeak === true ? 1 : (rawLeak === false ? 0 : rawLeak);
+
       return parseReading({
         ...item,
-        weight_kg: item.weight_kg ?? item.weightKg,
-        leak_level: item.leak_level ?? item.leakLevel ?? item.leak,
+        percent: item.percent ?? item.gasPercentage ?? item.gas_percentage ?? item.gasPercent ?? item.gas,
+        weight_kg: item.weight_kg ?? item.weightKg ?? item.weight,
+        battery: item.battery ?? item.batteryPercentage ?? item.battery_percentage ?? item.batteryPercent,
+        leak_level: normalizedLeak,
         recorded_at: item.recorded_at ?? item.recordedAt ?? new Date().toISOString(),
-        client_reading_id: item.client_reading_id ?? item.clientReadingId ?? crypto.randomUUID(),
+        client_reading_id: item.client_reading_id ?? item.clientReadingId ?? nodeCrypto.randomUUID(),
         source: 'device_direct',
       });
     });
@@ -266,6 +277,19 @@ router.post(
             req.device.id,
             `Device battery low (${minBattery}%)`,
             JSON.stringify({ battery: minBattery }),
+          ]
+        );
+      }
+
+      if (faultAlerts.length > 0) {
+        anomalies.push('fault_alert');
+        await client.query(
+          `insert into public.device_events (meter_id, event_type, severity, message, payload)
+           values ($1, 'sensor_fault', 'critical', $2, $3::jsonb)`,
+          [
+            req.device.id,
+            faultAlerts[0],
+            JSON.stringify({ faults: faultAlerts }),
           ]
         );
       }

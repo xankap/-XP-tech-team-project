@@ -154,7 +154,22 @@ router.get('/docs', (_req, res) => {
       <pre>curl -X POST https://api.xptechltd.com/api/v1/devices/telemetry \\
   -H "Content-Type: application/json" \\
   -H "X-Device-Key: YOUR_DEVICE_KEY" \\
-  -d '{"percent":82,"weightKg":10.25,"battery":94,"leak":0,"rssi":-61}'</pre>
+  -d '{
+    "gasPercentage": 82,
+    "weight": 10.25,
+    "batteryPercentage": 94,
+    "leakLevel": 0,
+    "faultAlert": false,
+    "rssi": -61
+  }'</pre>
+      <p style="margin-top:12px;font-size:13px;color:var(--muted);">
+        <strong>Supported parameter aliases:</strong>
+        <code>gasPercentage</code> (<code>percent</code>),
+        <code>weight</code> (<code>weightKg</code> / <code>weight_kg</code>),
+        <code>batteryPercentage</code> (<code>battery</code>),
+        <code>leakLevel</code> (<code>0</code>=ok, <code>1</code>=warning, <code>2</code>=critical),
+        and <code>faultAlert</code> (boolean or error string, auto-logs <code>sensor_fault</code>).
+      </p>
     </section>
 
     <section class="card">
