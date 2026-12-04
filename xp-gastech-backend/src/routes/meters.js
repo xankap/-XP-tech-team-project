@@ -150,15 +150,35 @@ function btAddress(raw) {
   return hex.match(/.{2}/g).join(':');
 }
 
-const COLUMNS = 'id, bt_address, label, cylinder_size_kg, created_at, updated_at, last_reading_at';
+const COLUMNS =
+  'id, bt_address, label, cylinder_size_kg, firmware_version, last_rssi, (device_key_hash is not null) as has_device_key, created_at, updated_at, last_reading_at';
 const toMeter = (r) => ({
   id: r.id,
   btAddress: r.bt_address,
   label: r.label,
   cylinderSizeKg: r.cylinder_size_kg == null ? null : Number(r.cylinder_size_kg),
+  firmwareVersion: r.firmware_version || null,
+  lastRssi: r.last_rssi == null ? null : Number(r.last_rssi),
+  hasDeviceKey: Boolean(r.has_device_key),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   lastReadingAt: r.last_reading_at,
+  ...(r.last_reading_recorded_at
+    ? {
+        latestReading: {
+          percent: r.last_percent == null ? null : Number(r.last_percent),
+          weightKg: r.last_weight_kg == null ? null : Number(r.last_weight_kg),
+          battery: r.last_battery == null ? null : Number(r.last_battery),
+          leakLevel: r.last_leak_level,
+          temperatureC:
+            r.last_temperature_c == null ? null : Number(r.last_temperature_c),
+          batteryTempC:
+            r.last_battery_temp_c == null ? null : Number(r.last_battery_temp_c),
+          faultAlert: r.last_fault_alert || null,
+          recordedAt: r.last_reading_recorded_at,
+        },
+      }
+    : {}),
 });
 
 function meterId(req) {
@@ -173,9 +193,26 @@ function meterId(req) {
 
 router.get('/', route(async (req, res) => {
   const { rows } = await pool.query(
-    `select ${COLUMNS} from public.meters
-      where owner_user_id = $1 and deleted_at is null
-      order by created_at`, [req.user.id]);
+    `select m.id, m.bt_address, m.label, m.cylinder_size_kg,
+            m.firmware_version, m.last_rssi,
+            (m.device_key_hash is not null) as has_device_key,
+            m.created_at, m.updated_at, m.last_reading_at,
+            r.percent as last_percent, r.weight_kg as last_weight_kg,
+            r.battery as last_battery, r.leak_level as last_leak_level,
+            r.temperature_c as last_temperature_c, r.battery_temp_c as last_battery_temp_c,
+            r.fault_alert as last_fault_alert,
+            r.recorded_at as last_reading_recorded_at
+       from public.meters m
+       left join lateral (
+         select percent, weight_kg, battery, leak_level,
+                temperature_c, battery_temp_c, fault_alert, recorded_at
+           from public.meter_readings mr
+          where mr.meter_id = m.id
+          order by mr.recorded_at desc
+          limit 1
+       ) r on true
+      where m.owner_user_id = $1 and m.deleted_at is null
+      order by coalesce(m.last_reading_at, m.created_at) desc`, [req.user.id]);
   res.json({ meters: rows.map(toMeter) });
 }));
 
@@ -395,11 +432,32 @@ router.post('/:id/device-key', writeLimiter, route(async (req, res) => {
 
   return res.status(200).json({
     ok: true,
-    meterId: rows[0].id,
     btAddress: rows[0].bt_address,
+    label: rows[0].label,
     deviceKey,
-    ingestEndpoint: '/meters/device/ingest',
+    ingestEndpoint: '/api/v1/devices/telemetry',
+    endpoints: {
+      me: '/api/v1/devices/me',
+      handshake: '/api/v1/devices/handshake',
+      telemetry: '/api/v1/devices/telemetry',
+      events: '/api/v1/devices/events',
+      commandsPending: '/api/v1/devices/commands/pending',
+    },
   });
+}));
+
+// Revoke the hardware API key for a meter owned by the current user.
+router.delete('/:id/device-key', writeLimiter, route(async (req, res) => {
+  const id = meterId(req);
+  const { rows } = await pool.query(
+    `update public.meters
+        set device_key_hash = null, updated_at = now()
+      where id = $1 and owner_user_id = $2 and deleted_at is null
+      returning id, bt_address`,
+    [id, req.user.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'Meter not found' });
+  return res.json({ ok: true, btAddress: rows[0].bt_address, revoked: true });
 }));
 
 module.exports = router;

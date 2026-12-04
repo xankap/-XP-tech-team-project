@@ -920,3 +920,23 @@ body {
     padding: 16px;
   }
 }
+
+@media (max-width: 640px) {
+  .modal-overlay {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .modal-content {
+    max-height: 92vh;
+    border-radius: var(--radius-md);
+  }
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 14px 16px;
+  }
+  .modal-body pre {
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+}

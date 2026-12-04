@@ -83,8 +83,9 @@ class PartnerStation {
     if (tag.contains('skid')) return 'Skid';
     if (tag.contains('delivery') || tag.contains('doorstep')) return 'Delivery';
     if (tag.contains('depot') || tag.contains('cylinder')) return 'Depot';
-    if (tag.contains('plant') || tag.contains('refill') || tag.contains('lpg'))
+    if (tag.contains('plant') || tag.contains('refill') || tag.contains('lpg')) {
       return 'LPG Plant';
+    }
     if (tag.contains('station') || tag.contains('retail')) return 'Station';
     return 'Partner';
   }
@@ -141,27 +142,79 @@ class BusinessGasSummary {
 }
 
 /// A gas meter registered to the signed-in account.
+class RemoteMeterReading {
+  final double? percent;
+  final double? weightKg;
+  final int? battery;
+  final int? leakLevel;
+  final double? temperatureC;
+  final double? batteryTempC;
+  final String? faultAlert;
+  final DateTime? recordedAt;
+
+  const RemoteMeterReading({
+    this.percent,
+    this.weightKg,
+    this.battery,
+    this.leakLevel,
+    this.temperatureC,
+    this.batteryTempC,
+    this.faultAlert,
+    this.recordedAt,
+  });
+
+  factory RemoteMeterReading.fromJson(Map<String, dynamic> j) =>
+      RemoteMeterReading(
+        percent: (j['percent'] as num?)?.toDouble(),
+        weightKg: (j['weightKg'] as num?)?.toDouble(),
+        battery: (j['battery'] as num?)?.toInt(),
+        leakLevel: (j['leakLevel'] as num?)?.toInt(),
+        temperatureC: (j['temperatureC'] as num?)?.toDouble(),
+        batteryTempC: (j['batteryTempC'] as num?)?.toDouble(),
+        faultAlert: j['faultAlert']?.toString(),
+        recordedAt: j['recordedAt'] == null
+            ? null
+            : DateTime.tryParse(j['recordedAt'].toString()),
+      );
+}
+
 class RemoteMeter {
   final String id;
   final String btAddress;
   final String? label;
   final double? cylinderSizeKg;
+  final String? firmwareVersion;
+  final int? lastRssi;
+  final bool hasDeviceKey;
   final DateTime? lastReadingAt;
-  const RemoteMeter(
-      {required this.id,
-      required this.btAddress,
-      this.label,
-      this.cylinderSizeKg,
-      this.lastReadingAt});
+  final RemoteMeterReading? latestReading;
+  const RemoteMeter({
+    required this.id,
+    required this.btAddress,
+    this.label,
+    this.cylinderSizeKg,
+    this.firmwareVersion,
+    this.lastRssi,
+    this.hasDeviceKey = false,
+    this.lastReadingAt,
+    this.latestReading,
+  });
 
   factory RemoteMeter.fromJson(Map<String, dynamic> j) => RemoteMeter(
         id: j['id'].toString(),
         btAddress: j['btAddress'].toString(),
         label: j['label']?.toString(),
         cylinderSizeKg: (j['cylinderSizeKg'] as num?)?.toDouble(),
+        firmwareVersion: j['firmwareVersion']?.toString(),
+        lastRssi: (j['lastRssi'] as num?)?.toInt(),
+        hasDeviceKey: j['hasDeviceKey'] == true,
         lastReadingAt: j['lastReadingAt'] == null
             ? null
             : DateTime.tryParse(j['lastReadingAt'].toString()),
+        latestReading: j['latestReading'] is Map
+            ? RemoteMeterReading.fromJson(
+                Map<String, dynamic>.from(j['latestReading'] as Map))
+            : null,
       );
 }
 
@@ -194,12 +247,25 @@ class ReadingUploadResult {
 /// Generated X-Device-Key credentials for direct Wi-Fi / ESP32 hardware telemetry.
 class DeviceKeyResult {
   final String meterId;
+  final String btAddress;
+  final String? label;
   final String deviceKey;
-  const DeviceKeyResult({required this.meterId, required this.deviceKey});
+  final String ingestEndpoint;
+  const DeviceKeyResult({
+    this.meterId = '',
+    this.btAddress = '',
+    this.label,
+    required this.deviceKey,
+    this.ingestEndpoint = '/api/v1/devices/telemetry',
+  });
 
   factory DeviceKeyResult.fromJson(Map<String, dynamic> j) => DeviceKeyResult(
         meterId: j['meterId']?.toString() ?? '',
+        btAddress: j['btAddress']?.toString() ?? '',
+        label: j['label']?.toString(),
         deviceKey: j['deviceKey']?.toString() ?? '',
+        ingestEndpoint:
+            j['ingestEndpoint']?.toString() ?? '/api/v1/devices/telemetry',
       );
 }
 
@@ -578,6 +644,14 @@ class XpApi {
           headers: h,
         ));
     return DeviceKeyResult.fromJson(body);
+  }
+
+  /// Revokes the active X-Device-Key for a meter owned by the current user.
+  Future<void> revokeDeviceKey(String meterId) async {
+    await _sendAuthed((h) => _client.delete(
+          _uri('/meters/$meterId/device-key'),
+          headers: h,
+        ));
   }
 
   /// Fetches cloud health, firmware info, latest readings, and recent events.

@@ -33,7 +33,6 @@ import 'services/session_controller.dart';
 import 'services/session_store.dart';
 import 'services/xp_api.dart';
 import 'widgets/business_gas_card.dart';
-import 'widgets/interactive_map_picker.dart';
 import 'widgets/map/web_map_viewer.dart';
 import 'widgets/responsive_layout.dart';
 import 'widgets/retailer_quick_card.dart';
@@ -683,7 +682,7 @@ class _MainShellState extends State<MainShell> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sidebarBg = isDark ? const Color(0xFF0E172B) : Colors.white;
     final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final navItems = const [
+    const navItems = [
       (icon: Icons.speed_rounded, label: 'Dashboard'),
       (icon: Icons.location_on_rounded, label: 'Find Refill'),
       (icon: Icons.bar_chart_rounded, label: 'History'),
@@ -916,7 +915,8 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen>
     with TickerProviderStateMixin {
   late AnimationController _pulseCtrl;
-  // late Animation<double>   _pulseAnim;
+  RemoteMeter? _cloudMeter;
+  bool _cloudLoading = false;
 
   @override
   void initState() {
@@ -926,8 +926,55 @@ class _DashboardScreenState extends State<DashboardScreen>
     _pulseCtrl =
         AnimationController(vsync: this, duration: const Duration(seconds: 2))
           ..repeat(reverse: true);
-    // _pulseAnim = Tween(begin: 0.95, end: 1.05).animate(
-    // CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCloudMeter());
+  }
+
+  Future<void> _loadCloudMeter() async {
+    if (!mounted || _cloudLoading) return;
+    final token = SessionController.instance?.accessToken;
+    if (token == null || token.isEmpty) return;
+    setState(() => _cloudLoading = true);
+    try {
+      final meters = await XpApi().myMeters();
+      if (!mounted) return;
+      final withReading = meters.where((m) => m.latestReading != null).toList();
+      setState(() {
+        _cloudMeter = withReading.isNotEmpty
+            ? withReading.first
+            : (meters.isNotEmpty ? meters.first : null);
+      });
+    } catch (_) {
+      // Best-effort cloud sync; keep existing state if offline.
+    } finally {
+      if (mounted) setState(() => _cloudLoading = false);
+    }
+  }
+
+  GasReading _cloudReadingOf(RemoteMeter m) {
+    final r = m.latestReading;
+    if (r == null) return GasReading.empty();
+    final leak = r.leakLevel == 2
+        ? LeakStatus.critical
+        : r.leakLevel == 1
+            ? LeakStatus.warning
+            : r.leakLevel == 0
+                ? LeakStatus.ok
+                : LeakStatus.unknown;
+    return GasReading(
+      percentage: (r.percent ?? 0).clamp(0, 100),
+      weightKg: r.weightKg ?? 0,
+      batterySoc: (r.battery ?? 0).toDouble().clamp(0, 100),
+      leakStatus: leak,
+      timestamp: r.recordedAt ?? m.lastReadingAt ?? DateTime.now(),
+    );
+  }
+
+  String _relativeTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt.toLocal());
+    if (diff.inSeconds < 60) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
   }
 
   Future<void> _requestPermissions() async {
@@ -952,178 +999,208 @@ class _DashboardScreenState extends State<DashboardScreen>
       animation: appState.btService,
       builder: (context, _) {
         final bt = appState.btService;
-        final reading = bt.latest;
-        if (bt.state == BtState.connected) {
+        final isBtLive = bt.state == BtState.connected;
+        final hasCloudReading = !isBtLive && _cloudMeter?.latestReading != null;
+        final reading = isBtLive
+            ? bt.latest
+            : (hasCloudReading ? _cloudReadingOf(_cloudMeter!) : bt.latest);
+        final isLive = isBtLive || hasCloudReading;
+        final sourceLabel = isBtLive
+            ? 'Bluetooth Live'
+            : hasCloudReading
+                ? 'Cloud Live · ${_relativeTime(reading.timestamp)}'
+                : null;
+        if (isBtLive) {
           NotificationService.evaluate(reading); // [FIX-09] no context arg
         }
         final isDesktop = XpLayout.isDesktop(context);
         if (!isDesktop) {
           return Scaffold(
             backgroundColor: AppTheme.offWhite,
-            body: CustomScrollView(
-              slivers: [
-                _buildAppBar(bt, reading),
-                SliverToBoxAdapter(
-                  child: Column(
-                    children: [
-                      if (widget.accountLabel != null &&
-                          widget.accountLabel!.trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Hi, ${widget.accountLabel}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.corporateBlue,
-                                  ),
+            body: RefreshIndicator(
+              onRefresh: _loadCloudMeter,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  _buildAppBar(bt, reading,
+                      isCloudLive: hasCloudReading),
+                  SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        if (widget.accountLabel != null &&
+                            widget.accountLabel!.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Hi, ${widget.accountLabel}',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.corporateBlue,
+                                    ),
+                              ),
                             ),
                           ),
-                        ),
-                      const SizedBox(height: 8),
-                      const RetailerQuickCard(),
-                      _buildGaugeCard(reading, bt.state),
-                      const SizedBox(height: 4),
-                      _buildStatusRow(reading, bt.state),
-                      const SizedBox(height: 4),
-                      _buildMetricsRow(reading, bt.state),
-                      const SizedBox(height: 16),
-                      if (bt.state != BtState.connected) _buildConnectPrompt(bt),
-                      const SizedBox(height: 24),
-                    ],
+                        const SizedBox(height: 8),
+                        const RetailerQuickCard(),
+                        _buildGaugeCard(reading,
+                            isLive: isLive, sourceLabel: sourceLabel),
+                        const SizedBox(height: 4),
+                        _buildStatusRow(reading, isLive: isLive),
+                        const SizedBox(height: 4),
+                        _buildMetricsRow(reading, isLive: isLive),
+                        const SizedBox(height: 16),
+                        if (!isBtLive) _buildConnectPrompt(bt),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         }
 
         // Desktop Dashboard: 2-Column Adaptive Workspace
-        final connected = bt.state == BtState.connected;
+        final connected = isLive;
         final isDark = Theme.of(context).brightness == Brightness.dark;
         return Scaffold(
           backgroundColor:
               isDark ? const Color(0xFF0A1120) : const Color(0xFFF4F7FC),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1180),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Desktop Top Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.accountLabel != null &&
-                                      widget.accountLabel!.trim().isNotEmpty
-                                  ? 'Welcome back, ${widget.accountLabel}'
-                                  : 'Digital Gas Meter Dashboard',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.5,
-                                color: isDark
-                                    ? Colors.white
-                                    : AppTheme.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Live cylinder telemetry, safety monitoring, and refill readiness',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                color: isDark
-                                    ? Colors.white60
-                                    : AppTheme.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: connected
-                                ? AppTheme.statusOK.withValues(alpha: 0.12)
-                                : AppTheme.corporateBlue.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: connected
-                                  ? AppTheme.statusOK.withValues(alpha: 0.4)
-                                  : AppTheme.corporateBlue
-                                      .withValues(alpha: 0.25),
+          body: RefreshIndicator(
+            onRefresh: _loadCloudMeter,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Desktop Top Header
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.accountLabel != null &&
+                                          widget.accountLabel!.trim().isNotEmpty
+                                      ? 'Welcome back, ${widget.accountLabel}'
+                                      : 'Digital Gas Meter Dashboard',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.5,
+                                    color: isDark
+                                        ? Colors.white
+                                        : AppTheme.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Live cylinder telemetry, safety monitoring, and refill readiness',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : AppTheme.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                connected
-                                    ? Icons.bluetooth_connected_rounded
-                                    : Icons.bluetooth_searching_rounded,
-                                size: 16,
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: connected
+                                  ? AppTheme.statusOK.withValues(alpha: 0.12)
+                                  : AppTheme.corporateBlue.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
                                 color: connected
-                                    ? AppTheme.statusOK
-                                    : AppTheme.corporateBlue,
+                                    ? AppTheme.statusOK.withValues(alpha: 0.4)
+                                    : AppTheme.corporateBlue
+                                        .withValues(alpha: 0.25),
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                connected ? 'Meter Connected' : 'Meter Offline',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isBtLive
+                                      ? Icons.bluetooth_connected_rounded
+                                      : hasCloudReading
+                                          ? Icons.cloud_done_rounded
+                                          : Icons.bluetooth_searching_rounded,
+                                  size: 16,
                                   color: connected
                                       ? AppTheme.statusOK
                                       : AppTheme.corporateBlue,
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 6,
-                          child: Column(
-                            children: [
-                              _buildGaugeCard(reading, bt.state),
-                              const SizedBox(height: 12),
-                              _buildStatusRow(reading, bt.state),
-                              const SizedBox(height: 12),
-                              _buildMetricsRow(reading, bt.state),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 24),
-                        Expanded(
-                          flex: 4,
-                          child: Column(
-                            children: [
-                              const RetailerQuickCard(),
-                              if (bt.state != BtState.connected) ...[
-                                const SizedBox(height: 12),
-                                _buildConnectPrompt(bt),
+                                const SizedBox(width: 8),
+                                Text(
+                                  isBtLive
+                                      ? 'Meter Connected'
+                                      : hasCloudReading
+                                          ? 'Cloud Live'
+                                          : 'Meter Offline',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                    color: connected
+                                        ? AppTheme.statusOK
+                                        : AppTheme.corporateBlue,
+                                  ),
+                                ),
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 6,
+                            child: Column(
+                              children: [
+                                _buildGaugeCard(reading,
+                                    isLive: isLive, sourceLabel: sourceLabel),
+                                const SizedBox(height: 12),
+                                _buildStatusRow(reading, isLive: isLive),
+                                const SizedBox(height: 12),
+                                _buildMetricsRow(reading, isLive: isLive),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            flex: 4,
+                            child: Column(
+                              children: [
+                                const RetailerQuickCard(),
+                                if (!isBtLive) ...[
+                                  const SizedBox(height: 12),
+                                  _buildConnectPrompt(bt),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1133,8 +1210,25 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildAppBar(BluetoothService bt, GasReading r) {
+  Widget _buildAppBar(BluetoothService bt, GasReading r,
+      {bool isCloudLive = false}) {
     final connected = bt.state == BtState.connected;
+    final badgeColor = connected
+        ? Colors.green.shade400
+        : isCloudLive
+            ? AppTheme.skyBlue
+            : Colors.white.withValues(alpha: 0.25);
+    final badgeIcon = connected
+        ? Icons.bluetooth_connected
+        : isCloudLive
+            ? Icons.cloud_done_rounded
+            : Icons.bluetooth_disabled;
+    final badgeText = connected
+        ? 'Live'
+        : isCloudLive
+            ? 'Cloud'
+            : 'Offline';
+
     return SliverAppBar(
       expandedHeight: 80,
       pinned: true,
@@ -1146,40 +1240,35 @@ class _DashboardScreenState extends State<DashboardScreen>
             const Icon(Icons.gas_meter_rounded,
                 color: Colors.white70, size: 22),
             const SizedBox(width: 8),
-            const Flexible(
-              // <-- Wrapped with Flexible to prevent overflow
+            const Expanded(
               child: Text(
                 'Digital Gas Meter',
-                overflow: TextOverflow
-                    .ellipsis, // Optional: handles truncation gracefully
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
                 style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: Colors.white),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: connected
-                    ? Colors.green.shade400
-                    : Colors.white.withValues(alpha: 0.25),
+                color: badgeColor,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    connected
-                        ? Icons.bluetooth_connected
-                        : Icons.bluetooth_disabled,
+                    badgeIcon,
                     size: 13,
                     color: Colors.white,
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    connected ? 'Live' : 'Offline',
+                    badgeText,
                     style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,
@@ -1194,9 +1283,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildGaugeCard(GasReading r, BtState state) {
-    final connected = state == BtState.connected;
-    final pct = connected ? r.percentage : 0.0;
+  Widget _buildGaugeCard(GasReading r,
+      {required bool isLive, String? sourceLabel}) {
+    final pct = isLive ? r.percentage : 0.0;
     final color = pct > 40
         ? AppTheme.statusOK
         : pct > 20
@@ -1209,7 +1298,31 @@ class _DashboardScreenState extends State<DashboardScreen>
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            Text('GAS LEVEL', style: Theme.of(context).textTheme.labelSmall),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('GAS LEVEL', style: Theme.of(context).textTheme.labelSmall),
+                if (sourceLabel != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.skyBlue.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      sourceLabel,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.skyBlue,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
             const SizedBox(height: 20),
             SizedBox(
               height: 200,
@@ -1226,12 +1339,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                 letterSpacing: -1,
               ),
               child: Text(
-                connected ? '${pct.toStringAsFixed(1)}%' : '--',
+                isLive ? '${pct.toStringAsFixed(1)}%' : '--',
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              connected
+              isLive
                   ? pct > 40
                       ? 'Gas level is good'
                       : pct > 20
@@ -1250,9 +1363,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildStatusRow(GasReading r, BtState state) {
-    final connected = state == BtState.connected;
-    final leak = connected ? r.leakStatus : LeakStatus.unknown;
+  Widget _buildStatusRow(GasReading r, {required bool isLive}) {
+    final leak = isLive ? r.leakStatus : LeakStatus.unknown;
     final (label, icon, color) = switch (leak) {
       LeakStatus.ok => (
           'No Leak',
@@ -1326,8 +1438,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildMetricsRow(GasReading r, BtState state) {
-    final connected = state == BtState.connected;
+  Widget _buildMetricsRow(GasReading r, {required bool isLive}) {
+    final connected = isLive;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
@@ -2773,13 +2885,18 @@ class HistoryScreen extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(title: const Text('Usage History & Analytics')),
-          body: SingleChildScrollView(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1020),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+          body: RefreshIndicator(
+            onRefresh: () async {
+              await historyService.load();
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1020),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 const SizedBox(height: 16),
                 const BusinessGasCard(),
                 if (sessions.isEmpty)
@@ -2830,27 +2947,33 @@ class HistoryScreen extends StatelessWidget {
                               'Sat',
                               'Sun'
                             ];
-                            return Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Text('${val.toStringAsFixed(1)}kg',
-                                    style: const TextStyle(
-                                        fontSize: 10, color: AppTheme.skyBlue)),
-                                const SizedBox(height: 4),
-                                Container(
-                                  width: 24,
-                                  height:
-                                      (100 * heightFactor).clamp(10.0, 100.0),
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.skyBlue,
-                                    borderRadius: BorderRadius.circular(6),
+                            return Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text('${val.toStringAsFixed(1)}kg',
+                                        style: const TextStyle(
+                                            fontSize: 10, color: AppTheme.skyBlue)),
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(days[i % days.length],
-                                    style:
-                                        Theme.of(context).textTheme.labelSmall),
-                              ],
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    width: 24,
+                                    height:
+                                        (100 * heightFactor).clamp(10.0, 100.0),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.skyBlue,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(days[i % days.length],
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall),
+                                ],
+                              ),
                             );
                           }),
                         ),
@@ -2887,11 +3010,12 @@ class HistoryScreen extends StatelessWidget {
                             onPressed: () async {
                               final bt = _AppState.of(context).btService;
                               if (bt.state != BtState.connected) {
-                                if (context.mounted)
+                                if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                           content: Text(
                                               'Connect to your meter first, then sync the live reading.')));
+                                }
                                 return;
                               }
                               try {
@@ -2931,6 +3055,7 @@ class HistoryScreen extends StatelessWidget {
               ],
             ),
               ),
+            ),
             ),
           ),
         );
@@ -3146,13 +3271,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         active.cylinderSizeKg = size;
         await app.saveCylinders();
       }
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Cylinder size sent to meter.')));
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Could not send command: $e')));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -3162,13 +3289,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _busy = true);
     try {
       await bt.sendCommand('CALIBRATE_EMPTY');
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Empty-cylinder calibration command sent.')));
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Could not send command: $e')));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -3203,183 +3332,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _openCloudDiagnosticsSheet() async {
-    setState(() => _busy = true);
-    try {
-      final api = XpApi();
-      final meters = await api.myMeters();
-      if (!mounted) return;
-      if (meters.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('No registered cloud meters yet. Connect a meter first to register it.'),
-        ));
-        return;
-      }
-      final target = meters.first;
-      final diag = await api.getDeviceDiagnostics(target.id);
-      if (!mounted) return;
-      String? generatedKey;
-      bool keyBusy = false;
-
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final healthColor = diag.health == 'critical'
-                ? AppTheme.statusCritical
-                : diag.health == 'warning'
-                    ? AppTheme.statusWarning
-                    : AppTheme.statusOK;
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.monitor_heart_outlined, color: healthColor),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            target.label?.isNotEmpty == true
-                                ? target.label!
-                                : target.btAddress,
-                            style: Theme.of(ctx).textTheme.titleMedium,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: healthColor.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            diag.health.toUpperCase(),
-                            style: TextStyle(
-                              color: healthColor,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'MAC: ${target.btAddress} • Cylinder: ${diag.cylinderSizeKg.toStringAsFixed(1)} kg'
-                      '${diag.firmwareVersion != null ? ' • FW ${diag.firmwareVersion}' : ''}'
-                      '${diag.lastRssi != null ? ' • RSSI ${diag.lastRssi} dBm' : ''}',
-                      style: Theme.of(ctx).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: keyBusy
-                            ? null
-                            : () async {
-                                setSheetState(() => keyBusy = true);
-                                try {
-                                  final res = await api.generateDeviceKey(target.id);
-                                  if (ctx.mounted) {
-                                    setSheetState(() => generatedKey = res.deviceKey);
-                                  }
-                                } catch (e) {
-                                  if (ctx.mounted) {
-                                    ScaffoldMessenger.of(ctx).showSnackBar(
-                                      SnackBar(content: Text('Key generation failed: $e')),
-                                    );
-                                  }
-                                } finally {
-                                  if (ctx.mounted) setSheetState(() => keyBusy = false);
-                                }
-                              },
-                        icon: const Icon(Icons.vpn_key_outlined),
-                        label: Text(keyBusy ? 'Generating key...' : 'Generate Wi-Fi / IoT Device Key'),
-                      ),
-                    ),
-                    if (generatedKey != null) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: healthColor.withValues(alpha: 0.4)),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Copy this X-Device-Key into your ESP32 / hardware firmware (shown once):',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 6),
-                            SelectableText(
-                              generatedKey!,
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                            ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: () {
-                                  Clipboard.setData(ClipboardData(text: generatedKey!));
-                                  ScaffoldMessenger.of(ctx).showSnackBar(
-                                    const SnackBar(content: Text('Device key copied')),
-                                  );
-                                },
-                                icon: const Icon(Icons.copy, size: 16),
-                                label: const Text('Copy key'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    Text('Recent hardware events',
-                        style: Theme.of(ctx).textTheme.labelMedium),
-                    const SizedBox(height: 6),
-                    if (diag.recentEvents.isEmpty)
-                      const Text('No cloud diagnostic events recorded yet.')
-                    else
-                      ...diag.recentEvents.take(6).map((ev) => ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(
-                              ev.severity == 'critical'
-                                  ? Icons.error_outline
-                                  : ev.severity == 'warning'
-                                      ? Icons.warning_amber_rounded
-                                      : Icons.check_circle_outline,
-                              color: ev.severity == 'critical'
-                                  ? AppTheme.statusCritical
-                                  : ev.severity == 'warning'
-                                      ? AppTheme.statusWarning
-                                      : AppTheme.statusOK,
-                              size: 20,
-                            ),
-                            title: Text(ev.eventType),
-                            subtitle: ev.message != null ? Text(ev.message!) : null,
-                          )),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not load cloud diagnostics: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _CloudMetersDiagnosticsSheet(),
+    );
   }
 
   @override
@@ -3514,16 +3472,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   title: Text('No cylinders added yet'),
                                   subtitle: Text(
                                       'Add a cylinder and assign its location and meter.')),
-                            ...app.cylinders.map((c) => RadioListTile<String>(
-                                value: c.id,
+                            if (app.cylinders.isNotEmpty)
+                              RadioGroup<String>(
                                 groupValue: app.activeCylinderId,
                                 onChanged: (v) =>
                                     setState(() => app.activeCylinderId = v),
-                                title: Text(c.name),
-                                subtitle:
-                                    Text('${c.location} • ${c.meterAddress}'),
-                                secondary: Text(
-                                    '${c.cylinderSizeKg.toStringAsFixed(2)} kg'))),
+                                child: Column(
+                                  children: app.cylinders
+                                      .map((c) => RadioListTile<String>(
+                                          value: c.id,
+                                          title: Text(c.name),
+                                          subtitle: Text(
+                                              '${c.location} • ${c.meterAddress}'),
+                                          secondary: Text(
+                                              '${c.cylinderSizeKg.toStringAsFixed(2)} kg')))
+                                      .toList(),
+                                ),
+                              ),
                             TextField(
                                 controller: _nameController,
                                 decoration: const InputDecoration(
@@ -3750,4 +3715,589 @@ class _BluetoothSheet extends StatelessWidget {
 
 extension _FirstOrNull<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;
+}
+
+class _CloudMetersDiagnosticsSheet extends StatefulWidget {
+  const _CloudMetersDiagnosticsSheet();
+
+  @override
+  State<_CloudMetersDiagnosticsSheet> createState() =>
+      _CloudMetersDiagnosticsSheetState();
+}
+
+class _CloudMetersDiagnosticsSheetState
+    extends State<_CloudMetersDiagnosticsSheet> {
+  final _api = XpApi();
+  final _macCtrl = TextEditingController();
+  final _labelCtrl = TextEditingController(text: 'XP Smart Meter');
+  final _sizeCtrl = TextEditingController(text: '12.5');
+
+  bool _loading = true;
+  bool _diagLoading = false;
+  bool _keyBusy = false;
+  bool _cmdBusy = false;
+  bool _registerBusy = false;
+  String? _error;
+
+  List<RemoteMeter> _meters = const [];
+  RemoteMeter? _selected;
+  DeviceDiagnostics? _diag;
+  DeviceKeyResult? _generatedKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMeters();
+  }
+
+  @override
+  void dispose() {
+    _macCtrl.dispose();
+    _labelCtrl.dispose();
+    _sizeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMeters({String? selectId}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final meters = await _api.myMeters();
+      if (!mounted) return;
+      RemoteMeter? next;
+      if (meters.isNotEmpty) {
+        next = selectId != null
+            ? meters.where((m) => m.id == selectId).firstOrNull ?? meters.first
+            : (_selected != null
+                ? meters.where((m) => m.id == _selected!.id).firstOrNull ??
+                    meters.first
+                : meters.first);
+      }
+      setState(() {
+        _meters = meters;
+        _selected = next;
+        _loading = false;
+      });
+      if (next != null) {
+        await _loadDiagnostics(next);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _loadDiagnostics(RemoteMeter meter) async {
+    setState(() {
+      _diagLoading = true;
+      _diag = null;
+    });
+    try {
+      final d = await _api.getDeviceDiagnostics(meter.id);
+      if (!mounted) return;
+      setState(() {
+        _diag = d;
+        _diagLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _diagLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load diagnostics: $e')),
+      );
+    }
+  }
+
+  Future<void> _registerMeter() async {
+    final mac = _macCtrl.text.trim();
+    if (mac.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a Bluetooth/Wi-Fi MAC address')),
+      );
+      return;
+    }
+    setState(() => _registerBusy = true);
+    try {
+      final size = double.tryParse(_sizeCtrl.text.trim());
+      final created = await _api.registerMeter(
+        mac,
+        label: _labelCtrl.text.trim().isEmpty ? null : _labelCtrl.text.trim(),
+        cylinderSizeKg: size,
+      );
+      if (!mounted) return;
+      _macCtrl.clear();
+      await _loadMeters(selectId: created.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Registration failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _registerBusy = false);
+    }
+  }
+
+  Future<void> _generateKey() async {
+    final target = _selected;
+    if (target == null || _keyBusy) return;
+    if (target.hasDeviceKey) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Rotate Device Key?'),
+          content: Text(
+              'Rotating the X-Device-Key for ${target.btAddress} will immediately stop the previous key from working.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Rotate Key'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    setState(() => _keyBusy = true);
+    try {
+      final res = await _api.generateDeviceKey(target.id);
+      if (!mounted) return;
+      setState(() => _generatedKey = res);
+      await _loadMeters(selectId: target.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Key generation failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _keyBusy = false);
+    }
+  }
+
+  Future<void> _revokeKey() async {
+    final target = _selected;
+    if (target == null || _keyBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Revoke Device Key?'),
+        content: Text(
+            'Revoking the X-Device-Key for ${target.btAddress} will disconnect any Wi-Fi meter using it.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Revoke'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _keyBusy = true);
+    try {
+      await _api.revokeDeviceKey(target.id);
+      if (!mounted) return;
+      setState(() => _generatedKey = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Hardware device key revoked')),
+      );
+      await _loadMeters(selectId: target.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Revoke failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _keyBusy = false);
+    }
+  }
+
+  Future<void> _sendCommand(String command) async {
+    final target = _selected;
+    if (target == null || _cmdBusy) return;
+    setState(() => _cmdBusy = true);
+    try {
+      await _api.sendDeviceCommand(target.id, command);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$command command queued for ${target.btAddress}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Command failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _cmdBusy = false);
+    }
+  }
+
+  String _arduinoConfigSnippet(RemoteMeter target, DeviceKeyResult keyRes) {
+    final mac = keyRes.btAddress.isNotEmpty ? keyRes.btAddress : target.btAddress;
+    final path = keyRes.ingestEndpoint.isNotEmpty
+        ? keyRes.ingestEndpoint
+        : '/api/v1/devices/telemetry';
+    return 'const char API_HOST[]   = "api.xptechltd.com";\n'
+        'const uint16_t API_PORT = 443;\n'
+        'const char API_PATH[]   = "$path";\n'
+        'const char API_TOKEN[]  = "${keyRes.deviceKey}";\n'
+        'const char DEVICE_MAC[] = "$mac";';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.cloud_done_outlined,
+                      color: AppTheme.corporateBlue),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Cloud Meters & IoT Keys',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.refresh),
+                    tooltip: 'Refresh',
+                    onPressed: _loading ? null : () => _loadMeters(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_error != null)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Could not load cloud meters: $_error',
+                        style: const TextStyle(color: AppTheme.statusCritical)),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _loadMeters,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                )
+              else if (_meters.isEmpty) ...[
+                const Text(
+                  'No registered cloud meters yet. Register your meter below to generate an X-Device-Key for Wi-Fi telemetry.',
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _macCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Device MAC Address',
+                    hintText: 'e.g. 98:D3:31:AA:BB:CC',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _labelCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Meter Label',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _sizeCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Size (kg)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _registerBusy ? null : _registerMeter,
+                    icon: const Icon(Icons.add_circle_outline),
+                    label: Text(
+                        _registerBusy ? 'Registering...' : 'Register Meter'),
+                  ),
+                ),
+              ] else ...[
+                if (_meters.length > 1) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _meters.map((m) {
+                        final selected = _selected?.id == m.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(
+                              m.label?.isNotEmpty == true
+                                  ? m.label!
+                                  : m.btAddress,
+                            ),
+                            selected: selected,
+                            onSelected: (_) {
+                              setState(() {
+                                _selected = m;
+                                _generatedKey = null;
+                              });
+                              _loadDiagnostics(m);
+                            },
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (_selected != null) ...[
+                  Builder(builder: (context) {
+                    final target = _selected!;
+                    final diag = _diag;
+                    final health = diag?.health ?? 'unknown';
+                    final healthColor = health == 'critical'
+                        ? AppTheme.statusCritical
+                        : health == 'warning'
+                            ? AppTheme.statusWarning
+                            : health == 'ok'
+                                ? AppTheme.statusOK
+                                : AppTheme.statusUnknown;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.monitor_heart_outlined,
+                                color: healthColor),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                target.label?.isNotEmpty == true
+                                    ? target.label!
+                                    : target.btAddress,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: healthColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                health.toUpperCase(),
+                                style: TextStyle(
+                                  color: healthColor,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'MAC: ${target.btAddress}'
+                          '${target.cylinderSizeKg != null ? ' • ${target.cylinderSizeKg!.toStringAsFixed(1)} kg' : ''}'
+                          '${(diag?.firmwareVersion ?? target.firmwareVersion) != null ? ' • FW ${diag?.firmwareVersion ?? target.firmwareVersion}' : ''}'
+                          '${(diag?.lastRssi ?? target.lastRssi) != null ? ' • RSSI ${diag?.lastRssi ?? target.lastRssi} dBm' : ''}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(
+                              target.hasDeviceKey
+                                  ? Icons.verified_user_outlined
+                                  : Icons.key_off_outlined,
+                              size: 16,
+                              color: target.hasDeviceKey
+                                  ? AppTheme.statusOK
+                                  : AppTheme.statusUnknown,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              target.hasDeviceKey
+                                  ? 'Hardware X-Device-Key active'
+                                  : 'No hardware X-Device-Key issued',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: target.hasDeviceKey
+                                    ? AppTheme.statusOK
+                                    : AppTheme.statusUnknown,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ElevatedButton.icon(
+                              onPressed: _keyBusy ? null : _generateKey,
+                              icon: const Icon(Icons.vpn_key_outlined, size: 18),
+                              label: Text(_keyBusy
+                                  ? 'Working...'
+                                  : target.hasDeviceKey
+                                      ? 'Rotate IoT Key'
+                                      : 'Generate IoT Key'),
+                            ),
+                            if (target.hasDeviceKey)
+                              OutlinedButton.icon(
+                                onPressed: _keyBusy ? null : _revokeKey,
+                                icon: const Icon(Icons.block, size: 18),
+                                label: const Text('Revoke Key'),
+                              ),
+                            OutlinedButton.icon(
+                              onPressed:
+                                  _cmdBusy ? null : () => _sendCommand('PING'),
+                              icon: const Icon(Icons.wifi_tethering, size: 18),
+                              label: const Text('Ping'),
+                            ),
+                          ],
+                        ),
+                        if (_generatedKey != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                  color: healthColor.withValues(alpha: 0.4)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'X-Device-Key (copy into your ESP32 / firmware — shown once):',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 6),
+                                SelectableText(
+                                  _generatedKey!.deviceKey,
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace', fontSize: 12),
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    TextButton.icon(
+                                      onPressed: () {
+                                        Clipboard.setData(ClipboardData(
+                                            text: _generatedKey!.deviceKey));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(const SnackBar(
+                                                content:
+                                                    Text('Device key copied')));
+                                      },
+                                      icon: const Icon(Icons.copy, size: 16),
+                                      label: const Text('Copy Key'),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: () {
+                                        Clipboard.setData(ClipboardData(
+                                            text: _arduinoConfigSnippet(
+                                                target, _generatedKey!)));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(const SnackBar(
+                                                content: Text(
+                                                    'Arduino C++ config copied')));
+                                      },
+                                      icon: const Icon(Icons.code, size: 16),
+                                      label: const Text('Copy C++ Config'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Text('Recent hardware events',
+                            style: Theme.of(context).textTheme.labelMedium),
+                        const SizedBox(height: 6),
+                        if (_diagLoading)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: LinearProgressIndicator(),
+                          )
+                        else if (diag == null || diag.recentEvents.isEmpty)
+                          const Text('No cloud diagnostic events recorded yet.')
+                        else
+                          ...diag.recentEvents.take(6).map((ev) => ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  ev.severity == 'critical'
+                                      ? Icons.error_outline
+                                      : ev.severity == 'warning'
+                                          ? Icons.warning_amber_rounded
+                                          : Icons.check_circle_outline,
+                                  color: ev.severity == 'critical'
+                                      ? AppTheme.statusCritical
+                                      : ev.severity == 'warning'
+                                          ? AppTheme.statusWarning
+                                          : AppTheme.statusOK,
+                                  size: 20,
+                                ),
+                                title: Text(ev.eventType),
+                                subtitle: ev.message != null
+                                    ? Text(ev.message!)
+                                    : null,
+                              )),
+                      ],
+                    );
+                  }),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

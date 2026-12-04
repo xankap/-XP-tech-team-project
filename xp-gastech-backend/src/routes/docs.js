@@ -93,6 +93,343 @@ const openApiSpec = {
   },
 };
 
+router.get('/', (req, res) => {
+  const acceptsHtml = req.accepts(['html', 'json']) === 'html';
+  if (!acceptsHtml) {
+    return res.json({
+      ok: true,
+      service: 'xp-gastech-api',
+      apiVersion: 'v1',
+      docs: '/docs',
+      openapi: '/api/v1/openapi.json',
+      health: '/api/v1/health',
+    });
+  }
+  return res.type('html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XP GasTech API &amp; IoT Key Portal</title>
+  <style>
+    :root { --navy:#071426; --blue:#0d47a1; --sky:#0284c7; --bg:#f8fafc; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --ok:#059669; --err:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
+    header { background:linear-gradient(135deg,var(--navy),var(--blue)); color:#fff; padding:28px 20px; }
+    .wrap { max-width:960px; margin:0 auto; }
+    h1 { margin:0 0 6px; font-size:24px; letter-spacing:-0.4px; }
+    header p { margin:0; color:#cbd5e1; font-size:14px; }
+    header nav { margin-top:14px; display:flex; gap:14px; flex-wrap:wrap; font-size:13px; }
+    header nav a { color:#93c5fd; text-decoration:none; font-weight:600; }
+    header nav a:hover { text-decoration:underline; }
+    main { max-width:960px; margin:24px auto 56px; padding:0 16px; display:grid; gap:18px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+    h2 { margin:0 0 12px; font-size:17px; color:var(--navy); }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+    label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:4px; }
+    input { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; }
+    button { cursor:pointer; border:0; border-radius:8px; padding:10px 14px; font-size:13.5px; font-weight:600; background:var(--blue); color:#fff; }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    button.sec { background:#e2e8f0; color:var(--ink); }
+    button.danger { background:#fee2e2; color:var(--err); }
+    .pill { display:inline-block; padding:3px 9px; border-radius:999px; font-size:11.5px; font-weight:700; }
+    .pill.ok { background:#ecfdf5; color:var(--ok); }
+    .pill.off { background:#f1f5f9; color:var(--muted); }
+    .meter-item { border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    pre { background:#0b1220; color:#e2e8f0; padding:14px; border-radius:10px; overflow-x:auto; white-space:pre-wrap; word-break:break-all; font-size:12px; margin:8px 0 0; }
+    .msg { font-size:13px; margin-top:8px; }
+    .msg.err { color:var(--err); }
+    .msg.ok { color:var(--ok); }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>XP GasTech API &amp; IoT Key Portal</h1>
+      <p>Sign in with your XP GasTech account to register meters and generate <code>X-Device-Key</code> hardware tokens.</p>
+      <nav>
+        <a href="/docs">Developer &amp; Hardware Docs</a>
+        <a href="/api/v1/openapi.json">OpenAPI JSON</a>
+        <a href="/api/v1/health">API Health</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="login-card" class="card">
+      <h2>1. Sign In</h2>
+      <form id="login-form" class="grid">
+        <div>
+          <label for="identifier">Email or Username</label>
+          <input id="identifier" type="text" required placeholder="you@example.com" />
+        </div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" type="password" required placeholder="••••••••" />
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button id="btn-login" type="submit" style="width:100%;">Sign In</button>
+        </div>
+      </form>
+      <div id="login-msg" class="msg"></div>
+    </section>
+
+    <section id="portal-section" class="hidden" style="display:grid;gap:18px;">
+      <div class="card row" style="justify-content:space-between;">
+        <div>
+          <strong id="user-label">Signed in</strong>
+          <div style="font-size:12.5px;color:var(--muted);">Endpoint: <code>https://api.xptechltd.com/api/v1/devices/telemetry</code></div>
+        </div>
+        <div class="row">
+          <button id="btn-refresh" class="sec" type="button">Refresh Meters</button>
+          <button id="btn-logout" class="sec" type="button">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Register Meter</h2>
+        <form id="register-form" class="grid">
+          <div>
+            <label for="mac">Device MAC Address</label>
+            <div class="row" style="flex-wrap:nowrap;">
+              <input id="mac" type="text" required placeholder="98:D3:31:AA:BB:CC" />
+              <button id="btn-gen-mac" class="sec" type="button" style="white-space:nowrap;">Random</button>
+            </div>
+          </div>
+          <div>
+            <label for="label">Meter Label</label>
+            <input id="label" type="text" value="XP Smart Meter" />
+          </div>
+          <div>
+            <label for="size">Cylinder Size (kg)</label>
+            <input id="size" type="number" step="0.5" min="0.5" max="200" value="12.5" />
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <button id="btn-register" type="submit" style="width:100%;">Register Meter</button>
+          </div>
+        </form>
+        <div id="register-msg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Your Meters &amp; Hardware Keys</h2>
+        <div id="meters-list" style="display:grid;gap:10px;"></div>
+      </div>
+
+      <div id="key-result-card" class="card hidden">
+        <h2>Generated X-Device-Key (Shown Once)</h2>
+        <div class="row">
+          <input id="key-value" readonly style="font-family:monospace;flex:1;min-width:200px;" />
+          <button id="btn-copy-key" type="button">Copy Key</button>
+          <button id="btn-download-h" class="sec" type="button">Download .h</button>
+        </div>
+        <pre id="key-firmware"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TOKEN_KEY = 'xp_api_portal_token';
+    let token = sessionStorage.getItem(TOKEN_KEY) || '';
+    let lastKeyData = null;
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const setMsg = (id, text, isErr) => {
+      const el = document.getElementById(id);
+      el.textContent = text || '';
+      el.className = 'msg ' + (text ? (isErr ? 'err' : 'ok') : '');
+    };
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      if (token) headers.Authorization = 'Bearer ' + token;
+      const res = await fetch('/api/v1' + path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
+      return data;
+    }
+
+    function syncAuthUi(user) {
+      const loggedIn = Boolean(token);
+      document.getElementById('login-card').classList.toggle('hidden', loggedIn);
+      document.getElementById('portal-section').classList.toggle('hidden', !loggedIn);
+      if (user) {
+        document.getElementById('user-label').textContent = 'Signed in as ' + (user.email || user.username || 'User');
+      }
+    }
+
+    async function loadMeters() {
+      const list = document.getElementById('meters-list');
+      list.innerHTML = '<div style="color:var(--muted);font-size:13px;">Loading meters...</div>';
+      try {
+        const { meters } = await api('/meters');
+        if (!meters || meters.length === 0) {
+          list.innerHTML = '<div style="color:var(--muted);font-size:13px;">No meters registered yet. Add one above to generate an X-Device-Key.</div>';
+          return;
+        }
+        list.innerHTML = '';
+        meters.forEach((m) => {
+          const row = document.createElement('div');
+          row.className = 'meter-item';
+          row.innerHTML = \`
+            <div>
+              <strong>\${esc(m.label || 'XP Smart Meter')}</strong>
+              <span class="pill \${m.hasDeviceKey ? 'ok' : 'off'}">\${m.hasDeviceKey ? 'Key Active' : 'No Key'}</span>
+              <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">
+                MAC: <code>\${esc(m.btAddress)}</code> · \${m.cylinderSizeKg ? esc(m.cylinderSizeKg) + ' kg' : '12.5 kg'}
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="btn-gen">\${m.hasDeviceKey ? 'Rotate Key' : 'Generate Key'}</button>
+              \${m.hasDeviceKey ? '<button type="button" class="danger btn-rev">Revoke</button>' : ''}
+            </div>
+          \`;
+          row.querySelector('.btn-gen').addEventListener('click', async (e) => {
+            if (m.hasDeviceKey && !confirm('Rotate X-Device-Key for ' + m.btAddress + '? The previous key will stop working immediately.')) return;
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            btn.textContent = 'Generating...';
+            try {
+              const res = await api('/meters/' + m.id + '/device-key', { method: 'POST' });
+              showGeneratedKey(res, m);
+              await loadMeters();
+            } catch (err) {
+              alert('Key generation failed: ' + err.message);
+            } finally {
+              btn.disabled = false;
+            }
+          });
+          row.querySelector('.btn-rev')?.addEventListener('click', async (e) => {
+            if (!confirm('Revoke X-Device-Key for ' + m.btAddress + '?')) return;
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            btn.textContent = 'Revoking...';
+            try {
+              await api('/meters/' + m.id + '/device-key', { method: 'DELETE' });
+              document.getElementById('key-result-card').classList.add('hidden');
+              await loadMeters();
+            } catch (err) {
+              alert('Revoke failed: ' + err.message);
+            } finally {
+              btn.disabled = false;
+            }
+          });
+          list.appendChild(row);
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="msg err">' + esc(err.message) + '</div>';
+      }
+    }
+
+    function showGeneratedKey(res, meter) {
+      const mac = res.btAddress || meter.btAddress || '';
+      const cfg = \`#pragma once
+const char API_HOST[]   = "api.xptechltd.com";
+const uint16_t API_PORT = 443;
+const char API_PATH[]   = "/api/v1/devices/telemetry";
+const char API_TOKEN[]  = "\${res.deviceKey}";
+const char DEVICE_MAC[] = "\${mac}";\`;
+      lastKeyData = { deviceKey: res.deviceKey, mac, cfg };
+      document.getElementById('key-value').value = res.deviceKey;
+      document.getElementById('key-firmware').textContent = cfg;
+      document.getElementById('key-result-card').classList.remove('hidden');
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-login');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      setMsg('login-msg', '');
+      try {
+        const identifier = document.getElementById('identifier').value.trim();
+        const password = document.getElementById('password').value;
+        const data = await api('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ identifier, password }),
+        });
+        token = data.token;
+        sessionStorage.setItem(TOKEN_KEY, token);
+        syncAuthUi(data.user);
+        await loadMeters();
+      } catch (err) {
+        setMsg('login-msg', err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-register');
+      btn.disabled = true;
+      btn.textContent = 'Registering...';
+      setMsg('register-msg', '');
+      try {
+        await api('/meters', {
+          method: 'POST',
+          body: JSON.stringify({
+            btAddress: document.getElementById('mac').value.trim(),
+            label: document.getElementById('label').value.trim(),
+            cylinderSizeKg: Number(document.getElementById('size').value) || 12.5,
+          }),
+        });
+        document.getElementById('mac').value = '';
+        setMsg('register-msg', 'Meter registered', false);
+        await loadMeters();
+      } catch (err) {
+        setMsg('register-msg', err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Register Meter';
+      }
+    });
+
+    document.getElementById('btn-gen-mac').addEventListener('click', () => {
+      const hex = () => Math.floor(Math.random() * 256).toString(16).toUpperCase().padStart(2, '0');
+      document.getElementById('mac').value = ['98','D3','31', hex(), hex(), hex()].join(':');
+    });
+
+    document.getElementById('btn-copy-key').addEventListener('click', async () => {
+      if (!lastKeyData) return;
+      await navigator.clipboard.writeText(lastKeyData.deviceKey);
+      document.getElementById('btn-copy-key').textContent = 'Copied!';
+      setTimeout(() => { document.getElementById('btn-copy-key').textContent = 'Copy Key'; }, 1500);
+    });
+
+    document.getElementById('btn-download-h').addEventListener('click', () => {
+      if (!lastKeyData) return;
+      const slug = (lastKeyData.mac || 'meter').replace(/[^a-zA-Z0-9]+/g, '_');
+      const blob = new Blob([lastKeyData.cfg], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'xp_device_config_' + slug + '.h';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', loadMeters);
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      token = '';
+      sessionStorage.removeItem(TOKEN_KEY);
+      document.getElementById('key-result-card').classList.add('hidden');
+      syncAuthUi();
+    });
+
+    if (token) {
+      syncAuthUi();
+      loadMeters();
+    }
+  </script>
+</body>
+</html>`);
+});
+
 router.get('/openapi.json', (_req, res) => {
   res.json(openApiSpec);
 });

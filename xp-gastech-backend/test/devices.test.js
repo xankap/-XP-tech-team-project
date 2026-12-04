@@ -967,3 +967,93 @@ test('POST /admin/meters provisions meter and issues X-Device-Key', async (t) =>
   assert.equal(data.meter.btAddress, '98:D3:31:AA:BB:CC');
   assert.match(data.deviceKey, /^xpdev_[0-9a-f]{48}$/);
 });
+
+test('owner can generate and revoke X-Device-Key via /meters/:id/device-key', async (t) => {
+  const origQuery = pool.query.bind(pool);
+  const now = new Date().toISOString();
+
+  pool.query = async (sql) => {
+    if (sql.includes('from users u where u.id = $1')) {
+      return {
+        rows: [
+          {
+            id: TEST_USER_ID,
+            email: 'owner@xptechltd.com',
+            phone: null,
+            username: 'owner',
+            role: 'customer',
+            phone_verified_at: null,
+            email_verified_at: now,
+            created_at: now,
+            session_active: true,
+          },
+        ],
+      };
+    }
+    if (sql.includes('update public.meters') && sql.includes('device_key_hash')) {
+      return {
+        rows: [
+          {
+            id: TEST_METER_ID,
+            bt_address: '98:D3:31:AA:BB:CC',
+            label: 'Kitchen Cylinder',
+          },
+        ],
+      };
+    }
+    return { rows: [] };
+  };
+  t.after(() => {
+    pool.query = origQuery;
+  });
+
+  const server = app.listen(0);
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const userToken = jwt.sign({ sub: TEST_USER_ID, typ: 'access' }, process.env.JWT_SECRET, {
+    expiresIn: '1h',
+  });
+
+  const genRes = await fetch(`${base}/api/v1/meters/${TEST_METER_ID}/device-key`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${userToken}` },
+  });
+  assert.equal(genRes.status, 200);
+  const genData = await genRes.json();
+  assert.equal(genData.ok, true);
+  assert.equal(genData.btAddress, '98:D3:31:AA:BB:CC');
+  assert.equal(genData.meterId, undefined);
+  assert.equal(genData.ingestEndpoint, '/api/v1/devices/telemetry');
+  assert.match(genData.deviceKey, /^xpdev_[0-9a-f]{48}$/);
+
+  const revRes = await fetch(`${base}/api/v1/meters/${TEST_METER_ID}/device-key`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${userToken}` },
+  });
+  assert.equal(revRes.status, 200);
+  const revData = await revRes.json();
+  assert.equal(revData.ok, true);
+  assert.equal(revData.revoked, true);
+});
+
+test('GET / serves HTML API Key Portal for browsers and JSON metadata for API clients', async (t) => {
+  const server = app.listen(0);
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const htmlRes = await fetch(`${base}/`, {
+    headers: { Accept: 'text/html,application/xhtml+xml' },
+  });
+  assert.equal(htmlRes.status, 200);
+  assert.match(htmlRes.headers.get('content-type') || '', /text\/html/);
+  const html = await htmlRes.text();
+  assert.match(html, /XP GasTech API &amp; IoT Key Portal/);
+
+  const jsonRes = await fetch(`${base}/`, {
+    headers: { Accept: 'application/json' },
+  });
+  assert.equal(jsonRes.status, 200);
+  const json = await jsonRes.json();
+  assert.equal(json.ok, true);
+  assert.equal(json.service, 'xp-gastech-api');
+});

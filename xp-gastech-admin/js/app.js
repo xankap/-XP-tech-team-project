@@ -522,9 +522,9 @@ function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') 
   }, 2000);
 }
 
-function buildFirmwareHeader({ meterId, btAddress, label, deviceKey }) {
+function buildFirmwareHeader({ btAddress, label, deviceKey }) {
   return `// XP GasTech Smart Meter — Auto-generated IoT Config
-// Meter: ${label || 'XP Smart Meter'} (${btAddress || meterId || ''})
+// Meter: ${label || 'XP Smart Meter'}${btAddress ? ` (${btAddress})` : ''}
 #pragma once
 
 const char API_HOST[]   = "api.xptechltd.com";
@@ -532,7 +532,6 @@ const uint16_t API_PORT = 443; // HTTPS (Vercel requires TLS on 443)
 const char API_PATH[]   = "/api/v1/devices/telemetry";
 const char API_TOKEN[]  = "${deviceKey}"; // Send in HTTP header: X-Device-Key
 
-const char METER_ID[]   = "${meterId || ''}";
 const char DEVICE_MAC[] = "${btAddress || ''}";
 `;
 }
@@ -542,7 +541,7 @@ function showDeviceKeyModal({ meterId, btAddress, label, deviceKey }) {
     recentDeviceKeys.set(meterId, deviceKey);
   }
   currentKeyModalData = { meterId, btAddress, label, deviceKey };
-  document.getElementById('device-key-meter-label').textContent = `${label || 'XP Smart Meter'} (${btAddress || meterId})`;
+  document.getElementById('device-key-meter-label').textContent = `${label || 'XP Smart Meter'}${btAddress ? ` (${btAddress})` : ''}`;
   document.getElementById('device-key-value').value = deviceKey;
   const fwEl = document.getElementById('device-key-firmware');
   if (fwEl) {
@@ -571,13 +570,11 @@ document.getElementById('btn-download-firmware-json')?.addEventListener('click',
   if (!currentKeyModalData?.deviceKey) return;
   const macSlug = (currentKeyModalData.btAddress || currentKeyModalData.meterId || 'meter').replace(/[^a-zA-Z0-9]+/g, '_');
   const payload = {
-    meterId: currentKeyModalData.meterId,
     btAddress: currentKeyModalData.btAddress,
     label: currentKeyModalData.label || 'XP Smart Meter',
     apiHost: 'api.xptechltd.com',
     apiPort: 443,
     apiPath: '/api/v1/devices/telemetry',
-    legacyDgmPath: '/v1/dgm/telemetry',
     headerName: 'X-Device-Key',
     deviceKey: currentKeyModalData.deviceKey,
   };
@@ -694,6 +691,11 @@ document.getElementById('btn-confirm-provision-meter')?.addEventListener('click'
     showToast('Device MAC / Serial Address is required', 'error');
     return;
   }
+  const btn = document.getElementById('btn-confirm-provision-meter');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Provisioning...';
+  }
   try {
     const res = await window.api.provisionMeter({ ownerUserId, btAddress, label, cylinderSizeKg, generateKey: true });
     closeModal();
@@ -709,6 +711,11 @@ document.getElementById('btn-confirm-provision-meter')?.addEventListener('click'
     loadMeters();
   } catch (err) {
     showToast(`Provision failed: ${err.message}`, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Provision & Generate Key';
+    }
   }
 });
 
@@ -792,25 +799,39 @@ async function loadMeters() {
         });
       });
 
-      tr.querySelector('.btn-gen-key')?.addEventListener('click', async () => {
+      tr.querySelector('.btn-gen-key')?.addEventListener('click', async (e) => {
         if (m.hasDeviceKey && !confirm(`Rotate X-Device-Key for ${m.btAddress}? The old hardware key will stop working immediately.`)) return;
+        const btn = e.currentTarget;
+        const origLabel = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Generating...';
         try {
           const res = await window.api.generateMeterDeviceKey(m.id);
           showDeviceKeyModal(res);
           loadMeters();
         } catch (err) {
           showToast(`Key generation failed: ${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origLabel;
         }
       });
 
-      tr.querySelector('.btn-revoke-key')?.addEventListener('click', async () => {
+      tr.querySelector('.btn-revoke-key')?.addEventListener('click', async (e) => {
         if (!confirm(`Revoke X-Device-Key for ${m.btAddress}?`)) return;
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Revoking...';
         try {
           await window.api.revokeMeterDeviceKey(m.id);
+          recentDeviceKeys.delete(m.id);
           showToast('Hardware key revoked', 'success');
           loadMeters();
         } catch (err) {
           showToast(`Revoke failed: ${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Revoke';
         }
       });
 
