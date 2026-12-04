@@ -798,7 +798,7 @@ test('GET /api/v1/openapi.json and /api/v1/docs serve API specification and HTML
   assert.equal(docsRes.status, 200);
   assert.match(docsRes.headers.get('content-type') || '', /text\/html/);
   const html = await docsRes.text();
-  assert.match(html, /XP GasTech Developer/);
+  assert.match(html, /XP GAS Developer/);
 });
 
 test('admin can generate, revoke X-Device-Key and queue commands for any meter', async (t) => {
@@ -1047,7 +1047,7 @@ test('GET / serves HTML API Key Portal for browsers and JSON metadata for API cl
   assert.equal(htmlRes.status, 200);
   assert.match(htmlRes.headers.get('content-type') || '', /text\/html/);
   const html = await htmlRes.text();
-  assert.match(html, /XP GasTech API &amp; IoT Key Portal/);
+  assert.match(html, /XP GAS API &amp; IoT Key Portal/);
 
   const jsonRes = await fetch(`${base}/`, {
     headers: { Accept: 'application/json' },

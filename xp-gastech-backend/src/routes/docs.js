@@ -5,7 +5,7 @@ const router = express.Router();
 const openApiSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'XP GasTech Hardware & Mobile API',
+    title: 'XP GAS Hardware & Mobile API',
     version: '1.0.0',
     description:
       'Production API for XP Technology Smart Gas Meter IoT hardware, mobile app, and AI diagnostics.',
@@ -110,7 +110,7 @@ router.get('/', (req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>XP GasTech API &amp; IoT Key Portal</title>
+  <title>XP GAS API &amp; IoT Key Portal</title>
   <style>
     :root { --navy:#071426; --blue:#0d47a1; --sky:#0284c7; --bg:#f8fafc; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --ok:#059669; --err:#dc2626; }
     * { box-sizing:border-box; }
@@ -147,8 +147,8 @@ router.get('/', (req, res) => {
 <body>
   <header>
     <div class="wrap">
-      <h1>XP GasTech API &amp; IoT Key Portal</h1>
-      <p>Sign in with your XP GasTech account to register meters and generate <code>X-Device-Key</code> hardware tokens.</p>
+      <h1>XP GAS API &amp; IoT Key Portal</h1>
+      <p>Sign in with your XP GAS account to register meters and generate <code>X-Device-Key</code> hardware tokens.</p>
       <nav>
         <a href="/docs">Developer &amp; Hardware Docs</a>
         <a href="/api/v1/openapi.json">OpenAPI JSON</a>
@@ -440,7 +440,7 @@ router.get('/docs', (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>XP GasTech Developer API &amp; Hardware Guide</title>
+  <title>XP GAS Developer API &amp; Hardware Guide</title>
   <style>
     :root { --navy:#071426; --blue:#0d47a1; --bg:#f8fafc; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; }
     * { box-sizing:border-box; }
@@ -464,7 +464,7 @@ router.get('/docs', (_req, res) => {
 <body>
   <header>
     <div class="wrap">
-      <h1>XP GasTech Developer &amp; Hardware API</h1>
+      <h1>XP GAS Developer &amp; Hardware API</h1>
       <p>Base URL: <code>https://api.xptechltd.com/api/v1</code> · <a href="/api/v1/openapi.json" style="color:#93c5fd;text-decoration:underline;">OpenAPI 3.0 JSON</a></p>
     </div>
   </header>

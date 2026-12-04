@@ -500,7 +500,7 @@ class XpApi {
           'The server took too long to respond. Try again.');
     } catch (_) {
       throw const XpApiException(
-          'Could not reach the XP GasTech server. Check your connection.');
+          'Could not reach the XP GAS server. Check your connection.');
     }
     Map<String, dynamic> body = const {};
     try {
