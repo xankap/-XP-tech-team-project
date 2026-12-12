@@ -26,6 +26,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'theme/app_theme.dart';
+import 'widgets/glass/glass_panel.dart';
 import 'screens/auth_flow.dart';
 import 'screens/retailer_registration_screen.dart';
 import 'services/auth_api.dart';
@@ -866,32 +867,31 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildNav() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.corporateBlue.withValues(alpha: 0.10), // [FIX-06]
-            blurRadius: 20,
-            offset: const Offset(0, -4),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: GlassPanel(
+          strength: GlassStrength.strong,
+          blurSigma: AppTheme.glassBlurLarge,
+          borderRadius: BorderRadius.circular(AppTheme.glassRadiusNav),
+          elevated: true,
+          child: BottomNavigationBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            currentIndex: _index,
+            onTap: _selectTab,
+            items: const [
+              BottomNavigationBarItem(
+                  icon: Icon(Icons.speed_rounded), label: 'Dashboard'),
+              BottomNavigationBarItem(
+                  icon: Icon(Icons.location_on_rounded), label: 'Find Refill'),
+              BottomNavigationBarItem(
+                  icon: Icon(Icons.bar_chart_rounded), label: 'History'),
+              BottomNavigationBarItem(
+                  icon: Icon(Icons.settings_rounded), label: 'Settings'),
+            ],
           ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: BottomNavigationBar(
-          currentIndex: _index,
-          onTap: _selectTab,
-          items: const [
-            BottomNavigationBarItem(
-                icon: Icon(Icons.speed_rounded), label: 'Dashboard'),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.location_on_rounded), label: 'Find Refill'),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.bar_chart_rounded), label: 'History'),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.settings_rounded), label: 'Settings'),
-          ],
         ),
       ),
     );

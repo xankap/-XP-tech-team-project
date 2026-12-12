@@ -4,6 +4,7 @@ import '../screens/retailer_registration_screen.dart';
 import '../services/session_controller.dart';
 import '../services/xp_api.dart';
 import '../theme/app_theme.dart';
+import 'glass/glass_panel.dart';
 import 'station_logo_avatar.dart';
 
 /// Dashboard quick-action card for gas plant owners.
@@ -90,10 +91,10 @@ class _RetailerQuickCardState extends State<RetailerQuickCard> {
       _ => ('Retailer account', AppTheme.corporateBlue),
     };
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return GlassPanel(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.all(16),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -185,7 +186,6 @@ class _RetailerQuickCardState extends State<RetailerQuickCard> {
             ),
           ],
         ),
-      ),
     );
   }
 }

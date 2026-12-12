@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/xp_api.dart';
+import 'glass/glass_panel.dart';
 
 /// Server-side gas level + weekly usage for the signed-in business.
 class BusinessGasCard extends StatefulWidget {
@@ -19,11 +20,10 @@ class _BusinessGasCardState extends State<BusinessGasCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    return Card(
+    return GlassPanel(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: FutureBuilder<BusinessGasSummary>(
+      padding: const EdgeInsets.all(18),
+      child: FutureBuilder<BusinessGasSummary>(
           future: _future,
           builder: (context, snap) {
             final header = Row(children: [
@@ -79,7 +79,6 @@ class _BusinessGasCardState extends State<BusinessGasCard> {
             ]);
           },
         ),
-      ),
     );
   }
 }
