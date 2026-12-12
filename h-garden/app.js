@@ -1,0 +1,158 @@
+const LOOP_STAGES = {
+  sense: {
+    title: "01 · SENSE — Soil & Microclimate Monitoring",
+    status: "Always On",
+    badgeClass: "badge-confirmed",
+    body: "Field sensors continuously measure soil moisture and surrounding microclimate conditions so you always know what your crops are experiencing."
+  },
+  capture: {
+    title: "02 · CAPTURE — Automated Crop Imaging",
+    status: "Hands-Free",
+    badgeClass: "badge-confirmed",
+    body: "An on-site camera unit automatically captures clear photos of your crops throughout the day without manual effort."
+  },
+  analyse: {
+    title: "03 · ANALYSE — AI Plant-Health Vision",
+    status: "38+ Plant Classes",
+    badgeClass: "badge-proposed",
+    body: "Our computer-vision model inspects each crop image to detect healthy growth or early signs of plant disease before it spreads."
+  },
+  recommend: {
+    title: "04 · RECOMMEND — Practical Farm Guidance",
+    status: "Actionable Insights",
+    badgeClass: "badge-confirmed",
+    body: "Combines live soil readings with AI image results to give you clear, timely recommendations tailored to your farm."
+  },
+  act: {
+    title: "05 · ACT — Smart Automated Irrigation",
+    status: "Water-Efficient",
+    badgeClass: "badge-confirmed",
+    body: "When crops need water, the system triggers irrigation automatically—delivering the right amount of moisture while conserving water."
+  }
+};
+
+const SYSTEM_ITEMS = [
+  {
+    name: "Smart Crop Camera",
+    category: "field",
+    badge: "Field Hardware",
+    badgeClass: "badge-confirmed",
+    note: "ESP32-CAM unit that captures automated crop photos and sends them for instant health analysis."
+  },
+  {
+    name: "Soil & Microclimate Sensors",
+    category: "field",
+    badge: "Field Hardware",
+    badgeClass: "badge-confirmed",
+    note: "Tracks soil moisture and ambient growing conditions directly in the root and canopy zone."
+  },
+  {
+    name: "AI Disease Detection",
+    category: "intelligence",
+    badge: "AI & Cloud",
+    badgeClass: "badge-proposed",
+    note: "ONNX-powered plant-health model trained to recognize healthy leaves and common crop diseases."
+  },
+  {
+    name: "Cloud Inference Service",
+    category: "intelligence",
+    badge: "AI & Cloud",
+    badgeClass: "badge-proposed",
+    note: "Fast backend service that processes incoming crop images and returns actionable health insights."
+  },
+  {
+    name: "Automated Irrigation Control",
+    category: "control",
+    badge: "Control & Water",
+    badgeClass: "badge-confirmed",
+    note: "Dedicated controller unit that manages watering schedules and responds to live soil-moisture levels."
+  },
+  {
+    name: "Farmer Monitoring Dashboard",
+    category: "control",
+    badge: "Control & Water",
+    badgeClass: "badge-confirmed",
+    note: "Simple mobile and web visibility into crop status, sensor readings, and irrigation activity."
+  }
+];
+
+// Loop Tabs
+const loopPanel = document.getElementById("loop-panel");
+const loopTabs = document.querySelectorAll(".loop-tab");
+
+function renderLoopStage(key) {
+  const stage = LOOP_STAGES[key];
+  loopPanel.innerHTML = `
+    <div class="arch-top" style="margin-bottom: 0.6rem;">
+      <h3>${stage.title}</h3>
+      <span class="badge ${stage.badgeClass}">${stage.status}</span>
+    </div>
+    <p>${stage.body}</p>
+  `;
+}
+
+loopTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    loopTabs.forEach((t) => {
+      t.classList.remove("active");
+      t.setAttribute("aria-selected", "false");
+    });
+    tab.classList.add("active");
+    tab.setAttribute("aria-selected", "true");
+    renderLoopStage(tab.dataset.stage);
+  });
+});
+
+renderLoopStage("sense");
+
+// System Filter
+const archGrid = document.getElementById("arch-grid");
+const filterBtns = document.querySelectorAll(".filter-btn");
+
+function renderSystem(filter) {
+  const items = filter === "all" ? SYSTEM_ITEMS : SYSTEM_ITEMS.filter((i) => i.category === filter);
+  archGrid.innerHTML = items
+    .map(
+      (item) => `
+      <article class="arch-card">
+        <div class="arch-top">
+          <h3>${item.name}</h3>
+          <span class="badge ${item.badgeClass}">${item.badge}</span>
+        </div>
+        <p>${item.note}</p>
+      </article>
+    `
+    )
+    .join("");
+}
+
+filterBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    filterBtns.forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderSystem(btn.dataset.filter);
+  });
+});
+
+renderSystem("all");
+
+// Scroll-reveal animation as user slides down
+const revealTargets = document.querySelectorAll(".section .container, .obj-card, .tl-item, .arch-card");
+revealTargets.forEach((el) => el.classList.add("reveal"));
+
+if ("IntersectionObserver" in window) {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
+  );
+  revealTargets.forEach((el) => observer.observe(el));
+} else {
+  revealTargets.forEach((el) => el.classList.add("visible"));
+}

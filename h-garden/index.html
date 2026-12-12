@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>H Garden — Farmers Assistant | XP Technology</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grain" aria-hidden="true"></div>
+  <div class="greenhouse-glow" aria-hidden="true"></div>
+
+  <!-- Animated Growing Plants & Vegetable Greenhouse Floor -->
+  <div class="greenhouse-floor" aria-hidden="true">
+    <svg class="plants-svg" viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="stemGrad" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#064e3b" stop-opacity="0.9" />
+          <stop offset="100%" stop-color="#34d399" stop-opacity="0.75" />
+        </linearGradient>
+        <linearGradient id="leafGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.42" />
+          <stop offset="100%" stop-color="#059669" stop-opacity="0.22" />
+        </linearGradient>
+      </defs>
+
+      <!-- Left Tomato / Vine Plant -->
+      <g class="plant-sway plant-grow-1">
+        <path d="M120 320 Q115 230 145 155 Q160 115 140 75" stroke="url(#stemGrad)" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M135 225 Q85 200 70 175 Q110 175 135 205" fill="url(#leafGrad)"/>
+        <path d="M142 175 Q195 150 210 125 Q170 125 142 155" fill="url(#leafGrad)"/>
+        <path d="M145 120 Q100 95 90 70 Q125 75 145 102" fill="url(#leafGrad)"/>
+        <circle cx="178" cy="158" r="9" fill="#ef4444" fill-opacity="0.55"/>
+        <circle cx="102" cy="186" r="7" fill="#f59e0b" fill-opacity="0.5"/>
+      </g>
+
+      <!-- Center-Left Leafy Greens -->
+      <g class="plant-sway-slow plant-grow-2">
+        <path d="M410 320 Q405 250 385 190" stroke="url(#stemGrad)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <path d="M410 320 Q425 245 450 180" stroke="url(#stemGrad)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <path d="M395 245 Q340 210 330 175 Q375 180 398 220" fill="url(#leafGrad)"/>
+        <path d="M432 230 Q485 195 495 160 Q450 165 428 205" fill="url(#leafGrad)"/>
+        <path d="M385 190 Q365 135 385 110 Q405 140 395 185" fill="url(#leafGrad)"/>
+      </g>
+
+      <!-- Center-Right Sprout & Herb -->
+      <g class="plant-sway plant-grow-3">
+        <path d="M980 320 Q985 240 965 165" stroke="url(#stemGrad)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <path d="M975 240 Q925 215 910 185 Q955 190 976 220" fill="url(#leafGrad)"/>
+        <path d="M972 195 Q1025 165 1038 135 Q990 142 970 175" fill="url(#leafGrad)"/>
+        <circle cx="965" cy="158" r="6" fill="#34d399" fill-opacity="0.5"/>
+      </g>
+
+      <!-- Right Greenhouse Vine -->
+      <g class="plant-sway-slow plant-grow-2">
+        <path d="M1300 320 Q1315 220 1280 135 Q1265 95 1285 60" stroke="url(#stemGrad)" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M1298 240 Q1245 215 1230 185 Q1275 188 1300 218" fill="url(#leafGrad)"/>
+        <path d="M1292 180 Q1348 155 1365 125 Q1320 128 1290 160" fill="url(#leafGrad)"/>
+        <path d="M1282 120 Q1235 95 1225 68 Q1265 72 1282 100" fill="url(#leafGrad)"/>
+        <circle cx="1252" cy="195" r="8" fill="#ef4444" fill-opacity="0.5"/>
+      </g>
+    </svg>
+  </div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-dot"></span>
+        <span>XP TECHNOLOGY</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">H GARDEN</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#loop">How It Works</a>
+        <a href="#benefits">Benefits</a>
+        <a href="#system">Smart System</a>
+        <a href="#journey">Our Journey</a>
+      </nav>
+      <span class="status-pill">Smart Agriculture</span>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">FARMERS ASSISTANT · XP TECHNOLOGY</p>
+          <h1>Intelligent crop care, grounded in <em>field reality</em>.</h1>
+          <p class="lead">
+            H Garden brings together real-time soil and microclimate sensing, AI-powered crop health
+            vision, practical farming guidance, and automated irrigation—built for everyday African
+            farming conditions.
+          </p>
+          <div class="hero-actions">
+            <a href="#loop" class="btn btn-primary">See How It Works</a>
+            <a href="#system" class="btn btn-ghost">Explore the System</a>
+          </div>
+        </div>
+        <aside class="hero-card" aria-label="Farmers Assistant overview">
+          <div class="card-header">
+            <span class="mono">FARMERS ASSISTANT</span>
+            <span class="badge badge-confirmed">All-in-One Care</span>
+          </div>
+          <dl class="snapshot-list">
+            <div>
+              <dt>Continuous Loop</dt>
+              <dd>Sense → Capture → Analyse → Recommend → Act</dd>
+            </div>
+            <div>
+              <dt>Crop Health Vision</dt>
+              <dd>Early plant disease detection across 38+ crop classes</dd>
+            </div>
+            <div>
+              <dt>Field Sensing</dt>
+              <dd>Live soil moisture &amp; microclimate monitoring</dd>
+            </div>
+            <div>
+              <dt>Smart Irrigation</dt>
+              <dd>Water-efficient automated watering when crops need it</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Core Loop -->
+    <section id="loop" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">01 · HOW IT WORKS</p>
+          <h2>Five Steps to Healthier Harvests</h2>
+          <p class="section-desc">Select any stage to see how H Garden supports your crops from soil to harvest.</p>
+        </div>
+
+        <div class="loop-tabs" role="tablist" aria-label="Operating loop stages">
+          <button class="loop-tab active" role="tab" aria-selected="true" data-stage="sense">
+            <span class="step-num">01</span>
+            <span class="step-name">SENSE</span>
+          </button>
+          <button class="loop-tab" role="tab" aria-selected="false" data-stage="capture">
+            <span class="step-num">02</span>
+            <span class="step-name">CAPTURE</span>
+          </button>
+          <button class="loop-tab" role="tab" aria-selected="false" data-stage="analyse">
+            <span class="step-num">03</span>
+            <span class="step-name">ANALYSE</span>
+          </button>
+          <button class="loop-tab" role="tab" aria-selected="false" data-stage="recommend">
+            <span class="step-num">04</span>
+            <span class="step-name">RECOMMEND</span>
+          </button>
+          <button class="loop-tab" role="tab" aria-selected="false" data-stage="act">
+            <span class="step-num">05</span>
+            <span class="step-name">ACT</span>
+          </button>
+        </div>
+
+        <div class="loop-panel" id="loop-panel" role="tabpanel">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Benefits -->
+    <section id="benefits" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">02 · WHY H GARDEN</p>
+          <h2>Built for Real Farms</h2>
+        </div>
+        <div class="objectives-grid">
+          <article class="obj-card">
+            <span class="obj-icon">◈</span>
+            <h3>Live Microclimate Tracking</h3>
+            <p>Monitor temperature, humidity, and soil moisture around your crops in real time.</p>
+          </article>
+          <article class="obj-card">
+            <span class="obj-icon">◉</span>
+            <h3>AI Plant-Health Vision</h3>
+            <p>Spot healthy growth or early signs of plant disease from automated crop photos.</p>
+          </article>
+          <article class="obj-card">
+            <span class="obj-icon">◎</span>
+            <h3>Clear Recommendations</h3>
+            <p>Receive timely, practical guidance based on both sensor readings and leaf analysis.</p>
+          </article>
+          <article class="obj-card">
+            <span class="obj-icon">◇</span>
+            <h3>Water-Smart Irrigation</h3>
+            <p>Automate watering only when your soil needs it, saving water and manual effort.</p>
+          </article>
+          <article class="obj-card">
+            <span class="obj-icon">◆</span>
+            <h3>Stronger Food Security</h3>
+            <p>Reduce preventable crop losses and protect yields across every growing season.</p>
+          </article>
+          <article class="obj-card">
+            <span class="obj-icon">▣</span>
+            <h3>Accessible &amp; Affordable</h3>
+            <p>Engineered with practical, cost-conscious hardware suited to local farming conditions.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Smart System -->
+    <section id="system" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">03 · INSIDE THE SYSTEM</p>
+          <h2>Hardware &amp; Intelligence Working Together</h2>
+          <p class="section-desc">Filter by layer to explore the sensors, camera, AI, and irrigation components.</p>
+        </div>
+
+        <div class="filter-bar" role="group" aria-label="Filter system layers">
+          <button class="filter-btn active" data-filter="all">All Layers</button>
+          <button class="filter-btn" data-filter="field">Field Hardware</button>
+          <button class="filter-btn" data-filter="intelligence">AI &amp; Cloud</button>
+          <button class="filter-btn" data-filter="control">Control &amp; Water</button>
+        </div>
+
+        <div class="arch-grid" id="arch-grid">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Journey -->
+    <section id="journey" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">04 · OUR JOURNEY</p>
+          <h2>From Concept to Field-Ready Assistant</h2>
+        </div>
+        <div class="timeline">
+          <div class="tl-item">
+            <div class="tl-date">Sept 2025</div>
+            <div class="tl-body">
+              <h3>The Vision</h3>
+              <p>XP Technology conceived the Farmers Assistant to unite IoT sensing, crop-image AI, and smart irrigation.</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date">Nov 2025</div>
+            <div class="tl-body">
+              <h3>First Field Sensors</h3>
+              <p>Built the initial microclimate and soil-moisture sensing prototype.</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date">Feb 2026</div>
+            <div class="tl-body">
+              <h3>Tomato Health AI</h3>
+              <p>Trained the first computer-vision model to distinguish healthy vs. diseased tomato plants.</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date">June 2026</div>
+            <div class="tl-body">
+              <h3>Multi-Crop Expansion</h3>
+              <p>Expanded AI plant-health coverage to 38 plant classes for broader farm support.</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-date">July 2026</div>
+            <div class="tl-body">
+              <h3>Automated Capture</h3>
+              <p>Integrated automated crop-image capture for hands-free daily monitoring.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>XP Technology · H Garden</span>
+      <span class="muted">Farmers Assistant · Smart Agriculture</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
