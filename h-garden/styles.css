@@ -741,13 +741,113 @@ h2 {
   .hero-grid,
   .ai-grid {
     grid-template-columns: 1fr;
+    gap: 1.5rem;
   }
 
   .loop-tabs {
-    grid-template-columns: repeat(2, 1fr);
+    display: flex;
+    overflow-x: auto;
+    gap: 0.6rem;
+    padding-bottom: 0.35rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .loop-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .loop-tab {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 0.65rem 1rem;
+    border-radius: 999px;
   }
 
   .nav {
     display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .container {
+    padding: 0 1rem;
+  }
+
+  .topbar-inner {
+    height: 60px;
+    gap: 0.5rem;
+  }
+
+  .brand {
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+  }
+
+  .status-pill {
+    font-size: 0.7rem;
+    padding: 0.28rem 0.65rem;
+  }
+
+  .hero {
+    padding: 2.25rem 0 2rem;
+  }
+
+  .hero h1 {
+    font-size: clamp(1.95rem, 8.5vw, 2.5rem);
+    line-height: 1.12;
+  }
+
+  .lead {
+    font-size: 0.98rem;
+    line-height: 1.6;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+  }
+
+  .hero-card,
+  .loop-panel,
+  .obj-card,
+  .tl-item,
+  .arch-card,
+  .check-item {
+    border-radius: 22px;
+    padding: 1.25rem;
+  }
+
+  .section {
+    padding: 2.75rem 0;
+  }
+
+  .obj-grid,
+  .arch-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .arch-filters {
+    display: flex;
+    overflow-x: auto;
+    gap: 0.5rem;
+    padding-bottom: 0.35rem;
+    scrollbar-width: none;
+  }
+
+  .arch-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-btn {
+    flex: 0 0 auto;
+    min-height: 44px;
   }
 }
