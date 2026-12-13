@@ -89,8 +89,8 @@ body {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: -8px;
-  height: 300px;
+  bottom: -18px;
+  height: 430px;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
@@ -101,6 +101,10 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  transform: translate3d(var(--plant-shift-x, 0), var(--plant-shift-y, 0), 0) scale(1.03);
+  transform-origin: bottom center;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .plant-sway {
@@ -931,7 +935,9 @@ h2 {
   }
 
   .greenhouse-floor {
-    opacity: 0.35;
+    height: 285px;
+    bottom: -14px;
+    opacity: 0.42;
   }
 
   .section {

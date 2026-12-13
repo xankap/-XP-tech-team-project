@@ -148,6 +148,35 @@ filterBtns.forEach((btn) => {
 
 renderSystem("all");
 
+// Greenhouse plants gently follow a mouse or trackpad. This is deliberately
+// disabled on touch-only devices and when the visitor requests less motion.
+const greenhouseFloor = document.querySelector(".greenhouse-floor");
+const canUsePointerPlants = window.matchMedia("(hover: hover) and (pointer: fine)");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+if (greenhouseFloor && canUsePointerPlants.matches && !reduceMotion.matches) {
+  let plantFrame;
+  let pointerX = 0;
+  let pointerY = 0;
+
+  window.addEventListener("pointermove", (event) => {
+    pointerX = (event.clientX / window.innerWidth - 0.5) * 18;
+    pointerY = (event.clientY / window.innerHeight - 0.5) * 10;
+
+    if (plantFrame) return;
+    plantFrame = window.requestAnimationFrame(() => {
+      greenhouseFloor.style.setProperty("--plant-shift-x", `${pointerX.toFixed(1)}px`);
+      greenhouseFloor.style.setProperty("--plant-shift-y", `${pointerY.toFixed(1)}px`);
+      plantFrame = undefined;
+    });
+  }, { passive: true });
+
+  window.addEventListener("pointerleave", () => {
+    greenhouseFloor.style.setProperty("--plant-shift-x", "0px");
+    greenhouseFloor.style.setProperty("--plant-shift-y", "0px");
+  });
+}
+
 // Scroll-reveal animation as user slides down
 const revealTargets = document.querySelectorAll(".section .container, .obj-card, .tl-item, .arch-card");
 revealTargets.forEach((el) => el.classList.add("reveal"));
