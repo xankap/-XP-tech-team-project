@@ -142,11 +142,33 @@ filterBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
     filterBtns.forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
+    filterBtns.forEach(item => item.setAttribute("aria-pressed", String(item === btn)));
     renderSystem(btn.dataset.filter);
   });
 });
 
 renderSystem("all");
+filterBtns.forEach(item => item.setAttribute("aria-pressed", String(item.dataset.filter === "all")));
+
+// Staggered tufts bend locally, then spring back as the pointer passes.
+const meadow = document.querySelector(".plants-svg");
+const grass = Array.from({ length: 60 }, (_, i) => {
+  const tuft = document.createElementNS(meadow.namespaceURI, "path");
+  const root = i * 24 + 12;
+  const h = 27 + 13 * Math.sin(i * 2.4) + 18 * Math.cos(i * .32) ** 2;
+  const blades = [-24, -11, 3, 18, 29].map((lean, j) => {
+    const x = root + (j - 2) * 5;
+    const tip = 320 - h * (1 - Math.abs(j - 2) * .17);
+    return "M" + x + " 320 Q" + x + " 301 " + (x + lean) + " " + tip +
+      " Q" + (x + 7) + " 303 " + (x + 6) + " 320Z";
+  });
+  tuft.setAttribute("d", blades.join(" "));
+  tuft.setAttribute("fill", i % 2 ? "#059669" : "#34b978");
+  tuft.setAttribute("opacity", ".48");
+  tuft.classList.add("grass-clump");
+  meadow.appendChild(tuft);
+  return tuft;
+});
 
 // The garden and glass surfaces respond gently to a mouse or trackpad. This is
 // deliberately disabled on touch-only devices and when less motion is requested.
@@ -160,13 +182,33 @@ if (canUsePointerPlants.matches && !reduceMotion.matches) {
   let pointerX = 0;
   let pointerY = 0;
   let activeSurface;
+  let previousX;
+  let settle;
+  function relax() {
+    grass.forEach(tuft => tuft.style.removeProperty("--grass-wave"));
+    previousX = undefined;
+  }
 
   window.addEventListener("pointermove", (event) => {
+    if (reduceMotion.matches || event.pointerType === "touch") return;
     pointerX = (event.clientX / window.innerWidth - 0.5) * 20;
     pointerY = (event.clientY / window.innerHeight - 0.5) * 12;
 
     if (plantFrame) return;
     plantFrame = window.requestAnimationFrame(() => {
+      const x = pointerX / 20 + .5;
+      const delta = x - (previousX ?? .5);
+      previousX = x;
+      if (delta) {
+        const strength = Math.sign(delta) * Math.min(32, 12 + Math.abs(delta) * 550);
+        const bounds = meadow.getBoundingClientRect();
+        grass.forEach((tuft, i) => {
+          const distance = Math.abs(bounds.left + (i + .5) / grass.length * bounds.width - x * innerWidth);
+          if (distance < 180) tuft.style.setProperty("--grass-wave", strength * (1 - distance / 180) + "deg");
+        });
+        clearTimeout(settle);
+        settle = setTimeout(relax, 155);
+      }
       if (greenhouseFloor) {
         greenhouseFloor.style.setProperty("--plant-shift-x", `${pointerX.toFixed(1)}px`);
         greenhouseFloor.style.setProperty("--plant-shift-y", `${pointerY.toFixed(1)}px`);
@@ -178,6 +220,7 @@ if (canUsePointerPlants.matches && !reduceMotion.matches) {
   }, { passive: true });
 
   document.addEventListener("pointermove", (event) => {
+    if (reduceMotion.matches || event.pointerType === "touch") return;
     const target = event.target.closest(pointerTargets);
     if (target !== activeSurface) {
       activeSurface?.classList.remove("pointer-reactive");
@@ -194,7 +237,10 @@ if (canUsePointerPlants.matches && !reduceMotion.matches) {
     activeSurface.style.setProperty("--tilt-y", `${((x - 50) / 50 * 2).toFixed(2)}deg`);
   }, { passive: true });
 
-  window.addEventListener("pointerleave", () => {
+  document.documentElement.addEventListener("pointerleave", () => {
+    cancelAnimationFrame(plantFrame);
+    plantFrame = undefined;
+    relax();
     greenhouseFloor?.style.setProperty("--plant-shift-x", "0px");
     greenhouseFloor?.style.setProperty("--plant-shift-y", "0px");
     activeSurface?.classList.remove("pointer-reactive");

@@ -99,16 +99,27 @@
   </style>
 </head>
 <body>
-  <div id="xp-splash" aria-label="Loading XP GAS">
+  <div id="xp-splash" role="status" aria-label="Loading XP GAS">
     <div class="xp-splash-brand">
       <img src="xp_logo.png" alt="XP GAS Logo" class="xp-splash-logo">
       <span class="xp-splash-title">XP GAS</span>
     </div>
     <div class="xp-splash-bar"></div>
+    <div id="startup-help" hidden style="text-align:center;padding:16px;line-height:1.6">
+      <p>XP GAS is taking longer than usual.<br>Check your connection and try again.</p>
+      <button type="button" onclick="location.reload()" style="padding:12px 24px;border:0;border-radius:24px;color:#003B8E;font-weight:bold">Try again</button>
+      <a href="/" style="display:inline-block;color:white;padding:12px">Back to home</a>
+    </div>
   </div>
 
   <script>
+    function showStartupHelp() {
+      var help = document.getElementById('startup-help');
+      if (help) help.hidden = false;
+    }
+    var startupTimer = setTimeout(showStartupHelp, 18000);
     window.addEventListener('flutter-first-frame', function () {
+      clearTimeout(startupTimer);
       var splash = document.getElementById('xp-splash');
       if (splash) {
         splash.classList.add('fade-out');
@@ -116,6 +127,6 @@
       }
     });
   </script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="flutter_bootstrap.js" async onerror="showStartupHelp()"></script>
 </body>
 </html>

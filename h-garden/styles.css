@@ -91,7 +91,7 @@ body {
   left: 0;
   right: 0;
   bottom: -18px;
-  height: 430px;
+  height: clamp(460px, 77vh, 740px);
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
@@ -120,6 +120,13 @@ body {
   stroke: #34d399;
   stroke-width: 2;
   filter: drop-shadow(0 0 7px rgba(52, 211, 153, 0.7));
+}
+
+.grass-clump {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  transform: rotate(var(--grass-wave, 0deg));
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .plant-sway {
@@ -974,7 +981,7 @@ h2 {
   }
 
   .greenhouse-floor {
-    height: 285px;
+    height: 340px;
     bottom: -14px;
     opacity: 0.42;
   }
@@ -1006,13 +1013,14 @@ h2 {
     line-height: 1.4;
   }
 
-  .obj-grid,
+  .objectives-grid,
   .arch-grid {
     grid-template-columns: 1fr;
     gap: 1rem;
   }
 
-  .arch-filters {
+  .filter-bar {
+    flex-wrap: nowrap;
     display: flex;
     overflow-x: auto;
     gap: 0.5rem;
@@ -1020,7 +1028,7 @@ h2 {
     scrollbar-width: none;
   }
 
-  .arch-filters::-webkit-scrollbar {
+  .filter-bar::-webkit-scrollbar {
     display: none;
   }
 
@@ -1053,7 +1061,22 @@ h2 {
   }
 }
 
+.hero-grid > *, .arch-top > * { min-width: 0; }
+.arch-top, .card-header { flex-wrap: wrap; gap: .5rem; }
+.nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.btn-primary, .filter-btn.active { background: linear-gradient(120deg,#047857,#065f46); }
+@media (max-width: 600px) {
+  .topbar-inner { padding-bottom: .45rem; }
+  .section { scroll-margin-top: 0; }
+  .greenhouse-floor { height: 54svh; }
+  .plants-svg { width: 175%; margin-left: -37.5%; }
+  .nav a { padding-inline: .55rem; }
+}
+@media (max-width: 400px) {
+  .status-pill { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
+  .plant-sway, .plant-sway-slow { animation: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

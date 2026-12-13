@@ -75,8 +75,11 @@ Delete the parking A record (`2.57.91.91`) when you add these.
 1. Vercel → New Project → this repo (repo root, not the backend dir). Build command:
    `flutter build web --release --dart-define=XP_API_BASE_URL=https://api.xptechltd.com`
    (see `docs/TOMORROW_KICKOFF.md` for local-run equivalents).
-   Output dir: `build/web`. If Vercel lacks Flutter, build locally and deploy
-   `build/web` via the Vercel CLI instead (`vercel --prod` from `build/web`).
+   Link `build/web` to the existing `xp-gastech-web` project locally. Run
+   `node scripts/package-web.cjs` from the repo root to combine the Flutter
+   app, landing page and H Garden. Deploy only `build/site` with
+   `vercel --prod --skip-domain`, check /, /login, /app and /h-garden,
+   then promote the verified deployment. Never publish the source web folder.
 2. Vercel → Settings → Domains → add `xptechltd.com` + `www`, confirm the
    A/CNAME values in the table above, enable `www` → apex redirect.
 3. Verify: open `https://xptechltd.com`, sign in with the seeded demo user,

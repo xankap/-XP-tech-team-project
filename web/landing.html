@@ -842,6 +842,32 @@
       .cards, .values, .form-row, .footer-grid { grid-template-columns: 1fr; }
       .form-panel, .support-box, .about-panel { padding: 20px; }
     }
+    :focus-visible { outline: 3px solid #0284c7; outline-offset: 4px; }
+    section[id] { scroll-margin-top: 78px; }
+    .mobile-app { display:none; }
+    @media (max-width: 900px) {
+      .mobile-app { display:inline-flex; margin-left:auto; padding:10px 14px; }
+      .navlinks { max-height:calc(100dvh - 74px); overflow:auto; }
+      .menu-toggle { min-width:44px; min-height:44px; }
+      .hero-grid > * { min-width:0; }
+    }
+    @media (max-width: 560px) {
+      nav.container { gap:6px; }
+      .brand-text span { display:none; }
+      .brand-text strong { font-size:14px; }
+      .brand-logo { max-width:46px; object-fit:contain; }
+      .mobile-app { font-size:13px; padding:11px 12px; }
+      .hero { padding:44px 0 24px; }
+      .hero-grid { gap:24px; }
+      .hero-actions .btn { width:100%; justify-content:center; }
+      .hero-metrics { gap:16px; margin-top:24px; }
+      input, textarea, select { font-size:16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior:auto; }
+      *, *::before, *::after { animation:none !important; transition:none !important; }
+      .reveal { opacity:1; transform:none; }
+    }
   </style>
 </head>
 <body>
@@ -857,11 +883,13 @@
       <div class="navlinks" id="navlinks">
         <a href="#about">About</a>
         <a href="#products">Solutions</a>
+        <a href="/h-garden">H Garden</a>
         <a href="#preorder">Pre-order</a>
         <a href="#support">Support</a>
         <a class="btn" href="/app">Use Gas App</a>
       </div>
-      <button class="menu-toggle" id="menuToggle" aria-label="Open menu">☰</button>
+      <a class="btn mobile-app" href="/app">Gas App</a>
+      <button class="menu-toggle" id="menuToggle" aria-controls="navlinks" aria-expanded="false" aria-label="Menu">☰</button>
     </nav>
   </header>
 
@@ -969,9 +997,9 @@
             <div class="card-icon">
               <svg viewBox="0 0 24 24"><path d="M12 22v-9"/><path d="M9 13c-3.5 0-6-2.5-6-6 3.5 0 6 2.5 6 6Z"/><path d="M15 10c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6Z"/></svg>
             </div>
-            <h3>XP Farmers Assistant</h3>
+            <h3>H Garden · Farmers Assistant</h3>
             <p>An IoT and AI-enabled agriculture solution designed to monitor plant conditions, support crop health insights, and automate irrigation.</p>
-            <a class="small-link" href="#support">Enquire about the project →</a>
+            <a class="small-link" href="/h-garden">Explore H Garden →</a>
           </article>
           <article class="card">
             <div class="card-icon">
@@ -1157,7 +1185,6 @@
   </section>
 
   <!-- Three.js WebGL slow interactive ripple field -->
-  <script src="https://unpkg.com/three@0.160.0/build/three.min.js" crossorigin="anonymous"></script>
   <script>
     (function () {
       document.getElementById('year').textContent = new Date().getFullYear();
@@ -1170,9 +1197,19 @@
 
       var menuToggle = document.getElementById('menuToggle');
       var navlinks = document.getElementById('navlinks');
-      menuToggle.addEventListener('click', function () { navlinks.classList.toggle('open'); });
+      function showMenu(open) {
+        navlinks.classList.toggle('open', open);
+        menuToggle.setAttribute('aria-expanded', String(open));
+      }
+      menuToggle.addEventListener('click', function () { showMenu(!navlinks.classList.contains('open')); });
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && navlinks.classList.contains('open')) {
+          showMenu(false);
+          menuToggle.focus();
+        }
+      });
       navlinks.querySelectorAll('a').forEach(function (a) {
-        a.addEventListener('click', function () { navlinks.classList.remove('open'); });
+        a.addEventListener('click', function () { showMenu(false); });
       });
 
       if ('IntersectionObserver' in window) {
@@ -1197,7 +1234,11 @@
       var pointer = { nx: 0, ny: 0, active: false };
       var targetRotX = 0, targetRotY = 0, smoothRotX = 0, smoothRotY = 0;
 
+      var motion = matchMedia('(prefers-reduced-motion: no-preference) and (pointer: fine)');
+      var tiltFrame;
       window.addEventListener('mousemove', function (e) {
+        if (!motion.matches) return;
+        if (!tiltFrame) tiltFrame = requestAnimationFrame(updateCardTilt);
         var vw = window.innerWidth || 1;
         var vh = window.innerHeight || 1;
         pointer.nx = (e.clientX / vw) * 2 - 1;
@@ -1222,12 +1263,13 @@
 
       document.addEventListener('mouseleave', function () {
         pointer.active = false;
+        if (!tiltFrame) tiltFrame = requestAnimationFrame(updateCardTilt);
         heroGlow.style.opacity = '0';
         targetRotX = 0;
         targetRotY = 0;
       });
 
-      (function updateCardTilt() {
+      function updateCardTilt() {
         smoothRotX += (targetRotX - smoothRotX) * 0.08;
         smoothRotY += (targetRotY - smoothRotY) * 0.08;
         if (Math.abs(smoothRotX) > 0.01 || Math.abs(smoothRotY) > 0.01 || pointer.active) {
@@ -1236,8 +1278,9 @@
         } else {
           deviceCard.style.transform = 'rotateX(0deg) rotateY(0deg)';
         }
-        requestAnimationFrame(updateCardTilt);
-      })();
+        tiltFrame = Math.abs(targetRotX - smoothRotX) + Math.abs(targetRotY - smoothRotY) > 0.01
+          ? requestAnimationFrame(updateCardTilt) : null;
+      }
 
       var cardStates = [
         { pill: 'ONLINE', label: 'Smart Device Status', value: '84% LPG', sub: '10.5 kg remaining · Leak check safe', bars: 4 },
@@ -1265,10 +1308,17 @@
 
       // Slow, calm Three.js WebGL ripple field
       var canvas = document.getElementById('hero-webgl');
-      if (window.THREE && canvas) {
+      if (motion.matches && innerWidth > 900 && canvas && !navigator.connection?.saveData) {
+        var three = document.createElement('script');
+        three.src = 'https://unpkg.com/three@0.160.0/build/three.min.js';
+        three.crossOrigin = 'anonymous';
+        three.onload = startRipples;
+        document.head.appendChild(three);
+      }
+      function startRipples() {
         try {
           var renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 
           var scene = new THREE.Scene();
           var camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
@@ -1321,10 +1371,14 @@
 
           var t = 0;
           var smoothX = 0, smoothZ = 0;
-          function animate() {
+          var lastFrame = 0;
+          function animate(now) {
+            if (!motion.matches) return;
             requestAnimationFrame(animate);
+            if (now - lastFrame < 32) return;
+            lastFrame = now;
             // Slow, tranquil pace
-            t += 0.0075;
+            t += 0.015;
             var targetX = pointer.active ? pointer.nx * 4.8 : Math.cos(t * 0.35) * 1.8;
             var targetZ = pointer.active ? -pointer.ny * 2.6 : Math.sin(t * 0.35) * 1.2;
             smoothX += (targetX - smoothX) * 0.035;
@@ -1352,7 +1406,7 @@
             camera.lookAt(0, 0, 0);
             renderer.render(scene, camera);
           }
-          animate();
+          requestAnimationFrame(animate);
         } catch (_) {
           // Graceful fallback if WebGL is unavailable
         }
@@ -1529,17 +1583,6 @@
         });
       });
 
-      // Quietly prefetch the Flutter web app in the background after landing page settles
-      window.addEventListener('load', function () {
-        setTimeout(function () {
-          ['/app', '/flutter_bootstrap.js', '/main.dart.js'].forEach(function (href) {
-            var link = document.createElement('link');
-            link.rel = 'prefetch';
-            link.href = href;
-            document.head.appendChild(link);
-          });
-        }, 1200);
-      });
     })();
   </script>
 </body>
