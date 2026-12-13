@@ -148,32 +148,57 @@ filterBtns.forEach((btn) => {
 
 renderSystem("all");
 
-// Greenhouse plants gently follow a mouse or trackpad. This is deliberately
-// disabled on touch-only devices and when the visitor requests less motion.
+// The garden and glass surfaces respond gently to a mouse or trackpad. This is
+// deliberately disabled on touch-only devices and when less motion is requested.
 const greenhouseFloor = document.querySelector(".greenhouse-floor");
 const canUsePointerPlants = window.matchMedia("(hover: hover) and (pointer: fine)");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const pointerTargets = ".hero-card, .loop-panel, .obj-card, .tl-item, .arch-card, .check-item, .btn, .loop-tab, .filter-btn, .status-pill, .nav a";
 
-if (greenhouseFloor && canUsePointerPlants.matches && !reduceMotion.matches) {
+if (canUsePointerPlants.matches && !reduceMotion.matches) {
   let plantFrame;
   let pointerX = 0;
   let pointerY = 0;
+  let activeSurface;
 
   window.addEventListener("pointermove", (event) => {
-    pointerX = (event.clientX / window.innerWidth - 0.5) * 18;
-    pointerY = (event.clientY / window.innerHeight - 0.5) * 10;
+    pointerX = (event.clientX / window.innerWidth - 0.5) * 20;
+    pointerY = (event.clientY / window.innerHeight - 0.5) * 12;
 
     if (plantFrame) return;
     plantFrame = window.requestAnimationFrame(() => {
-      greenhouseFloor.style.setProperty("--plant-shift-x", `${pointerX.toFixed(1)}px`);
-      greenhouseFloor.style.setProperty("--plant-shift-y", `${pointerY.toFixed(1)}px`);
+      if (greenhouseFloor) {
+        greenhouseFloor.style.setProperty("--plant-shift-x", `${pointerX.toFixed(1)}px`);
+        greenhouseFloor.style.setProperty("--plant-shift-y", `${pointerY.toFixed(1)}px`);
+      }
+      document.body.style.setProperty("--cursor-x", `${event.clientX}px`);
+      document.body.style.setProperty("--cursor-y", `${event.clientY}px`);
       plantFrame = undefined;
     });
   }, { passive: true });
 
+  document.addEventListener("pointermove", (event) => {
+    const target = event.target.closest(pointerTargets);
+    if (target !== activeSurface) {
+      activeSurface?.classList.remove("pointer-reactive");
+      activeSurface = target;
+      activeSurface?.classList.add("pointer-reactive");
+    }
+    if (!activeSurface) return;
+    const rect = activeSurface.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((event.clientY - rect.top) / rect.height) * 100));
+    activeSurface.style.setProperty("--panel-x", `${x}%`);
+    activeSurface.style.setProperty("--panel-y", `${y}%`);
+    activeSurface.style.setProperty("--tilt-x", `${((50 - y) / 50 * 2).toFixed(2)}deg`);
+    activeSurface.style.setProperty("--tilt-y", `${((x - 50) / 50 * 2).toFixed(2)}deg`);
+  }, { passive: true });
+
   window.addEventListener("pointerleave", () => {
-    greenhouseFloor.style.setProperty("--plant-shift-x", "0px");
-    greenhouseFloor.style.setProperty("--plant-shift-y", "0px");
+    greenhouseFloor?.style.setProperty("--plant-shift-x", "0px");
+    greenhouseFloor?.style.setProperty("--plant-shift-y", "0px");
+    activeSurface?.classList.remove("pointer-reactive");
+    activeSurface = undefined;
   });
 }
 
