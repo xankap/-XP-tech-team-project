@@ -103,6 +103,18 @@ loopTabs.forEach((tab) => {
   });
 });
 
+loopTabs.forEach((tab, index) => {
+  tab.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const nextIndex = event.key === "Home" ? 0
+      : event.key === "End" ? loopTabs.length - 1
+      : (index + (event.key === "ArrowRight" ? 1 : -1) + loopTabs.length) % loopTabs.length;
+    loopTabs[nextIndex].focus();
+    loopTabs[nextIndex].click();
+  });
+});
+
 renderLoopStage("sense");
 
 // System Filter
