@@ -212,7 +212,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.9rem 0;
+  padding: 0.5rem 0;
 }
 
 .brand {
@@ -226,20 +226,29 @@ body {
   letter-spacing: 0.06em;
 }
 
-.brand-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 12px var(--accent);
+.brand-logo {
+  position: relative;
+  width: 86px;
+  height: 60px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #06212c;
+  box-shadow: inset 0 1px 1px #ffffff38, 0 3px 10px #06212c24;
 }
 
-.brand-sep {
-  color: var(--muted);
+/* Center the artwork within the original transparent square. */
+.brand-logo img {
+  position: absolute;
+  width: 156%;
+  height: auto;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50.6%, -41.5%);
 }
 
-.brand-sub {
-  color: var(--accent);
+@media (max-width: 600px) {
+  .brand-logo { width: 74px; height: 52px; }
+  .brand { gap: .4rem; }
 }
 
 .nav {
@@ -908,7 +917,7 @@ h2 {
 
 @media (max-width: 600px) {
   html {
-    scroll-padding-top: 8.5rem;
+    scroll-padding-top: 9rem;
   }
 
   .container {

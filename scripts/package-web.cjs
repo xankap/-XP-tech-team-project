@@ -29,7 +29,7 @@ fs.writeFileSync(output + '/flutter_bootstrap.js',bootstrap.replace('_flutter.lo
 fs.writeFileSync(output + '/app.html',fs.readFileSync('web/index.html','utf8').replace('$FLUTTER_BASE_HREF','/'));
 fs.mkdirSync(output + '/.vercel',{recursive:true});
 fs.copyFileSync(bundle + '/.vercel/project.json',output + '/.vercel/project.json');
-for (const file of ['index.html','app.html','h-garden/index.html','h-garden/styles.css','h-garden/app.js','vercel.json']) {
+for (const file of ['index.html','app.html','h-garden/index.html','h-garden/styles.css','h-garden/app.js','h-garden/logo.png','h-garden/favicon.svg','vercel.json']) {
   assert(fs.statSync(output + '/' + file).size > 0, file);
 }
 assert(!fs.readdirSync(output,{recursive:true}).some(name => /(^|[\\/])\.env/.test(name)));
